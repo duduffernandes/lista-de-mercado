@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Lista de Mercado</title>
+  <meta name="theme-color" content="#1f7a4d">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <button id="back-btn" class="icon-btn" hidden aria-label="Voltar">‹</button>
+    <h1 id="title">Lista de Mercado</h1>
+    <button id="logout-btn" class="text-btn" hidden>Sair</button>
+  </header>
+
+  <main>
+    <!-- Login -->
+    <section id="auth-view" hidden>
+      <form id="auth-form" class="card">
+        <h2 id="auth-heading">Entrar</h2>
+        <label>E-mail <input type="email" name="email" required autocomplete="email"></label>
+        <label>Senha <input type="password" name="password" required minlength="6" autocomplete="current-password"></label>
+        <button type="submit" class="primary" id="auth-submit">Entrar</button>
+        <p class="muted">
+          <span id="auth-switch-text">Não tem conta?</span>
+          <button type="button" class="link" id="auth-switch">Criar conta</button>
+        </p>
+        <p id="auth-msg" class="msg" role="status"></p>
+      </form>
+    </section>
+
+    <!-- Listas -->
+    <section id="lists-view" hidden>
+      <form id="new-list-form" class="row">
+        <input name="name" placeholder="Nova lista (ex.: Mercado do mês)" required maxlength="80">
+        <button class="primary">Criar</button>
+      </form>
+      <ul id="lists" class="cards"></ul>
+      <p id="lists-empty" class="empty" hidden>Nenhuma lista ainda. Crie a primeira acima.</p>
+    </section>
+
+    <!-- Itens -->
+    <section id="items-view" hidden>
+      <form id="new-item-form" class="card item-form">
+        <input name="name" placeholder="Item (ex.: Arroz 5kg)" required maxlength="120" class="full">
+        <select name="category" aria-label="Categoria"></select>
+        <input name="quantity" type="number" min="0.001" step="any" value="1" aria-label="Quantidade" title="Quantidade">
+        <input name="unit_price" type="number" min="0" step="0.01" placeholder="Preço un. (R$)" aria-label="Preço unitário">
+        <button class="primary">Adicionar</button>
+      </form>
+
+      <div class="toolbar">
+        <label class="check"><input type="checkbox" id="hide-checked"> Ocultar comprados</label>
+        <button id="clear-checked" class="text-btn">Remover comprados</button>
+      </div>
+
+      <div id="items"></div>
+      <p id="items-empty" class="empty" hidden>Lista vazia. Adicione itens acima.</p>
+
+      <footer class="totals">
+        <div><span>No carrinho</span><strong id="total-checked">R$ 0,00</strong></div>
+        <div><span>Total estimado</span><strong id="total-all">R$ 0,00</strong></div>
+      </footer>
+    </section>
+
+    <p id="config-warning" class="card warn" hidden>
+      Configure <code>config.js</code> com a URL e a chave anon do seu projeto Supabase.
+    </p>
+  </main>
+
+  <dialog id="edit-dialog">
+    <form method="dialog" id="edit-form" class="item-form">
+      <h3>Editar item</h3>
+      <input name="name" required maxlength="120" class="full">
+      <select name="category" aria-label="Categoria"></select>
+      <input name="quantity" type="number" min="0.001" step="any" aria-label="Quantidade">
+      <input name="unit_price" type="number" min="0" step="0.01" placeholder="Preço un. (R$)" aria-label="Preço unitário">
+      <div class="full row end">
+        <button value="delete" class="danger">Excluir</button>
+        <button value="cancel">Cancelar</button>
+        <button value="save" class="primary">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" role="alert" hidden></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
