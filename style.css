@@ -397,3 +397,16 @@ label.lbl small { font-weight: 400; color: var(--ink-2); }
 @media (min-width: 420px) {
   .prod-grid.wide { grid-template-columns: repeat(3, 1fr); }
 }
+.stack > *, .lbl { min-width: 0; }
+
+/* ---------- Receitas ---------- */
+.rx-ing.on .tick { background: var(--leaf); border-color: var(--leaf); color: #fff; }
+@media (prefers-color-scheme: dark) { .rx-ing.on .tick { color: #06210F; } }
+.rx-ing.off .item-name, .rx-ing.off .item-qty { color: var(--ink-3); }
+.rx-ing.off .item-emoji { opacity: .45; filter: grayscale(.6); }
+.rx-edit { display: grid; grid-template-columns: 30px 1fr 44px; gap: 8px 12px; align-items: center; padding: 10px 10px 10px 12px; }
+.rx-edit .item-name { min-width: 0; }
+.rx-edit .round { width: 44px; height: 44px; }
+.rx-edit .rx-qty { grid-column: 2 / -1; display: grid; grid-template-columns: 90px 1fr; gap: 8px; }
+.rx-edit .rx-qty .input { min-height: 44px; padding: 8px 10px; }
+.rx-edit .rx-qty input { text-align: center; }

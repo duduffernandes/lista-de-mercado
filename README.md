@@ -14,6 +14,8 @@ HTML, CSS e JavaScript puros.
 - **Orçamento** com aviso quando a estimativa passa do limite (etiqueta amarela no rodapé).
 - **Finalizar feira**: onde comprou, quanto pagou; o que faltou vai para uma nova lista.
 - **Histórico**: gasto por mês, compras anteriores, **último preço pago** de cada item, **repetir lista**.
+- **Receitas viram lista**: 13 receitas prontas + as suas. Escolha as porções (quantidades se ajustam),
+  desmarque o que já tem em casa e os ingredientes vão para a lista — somando com o que já estiver lá.
 - **Comprar de novo** (itens mais frequentes) e **frutas/legumes da estação**.
 - **Compartilhar** a lista com outra conta (família) — atualiza em tempo real.
 - **Sem internet no mercado**: a lista continua funcionando e as marcações são enviadas quando o sinal volta.
@@ -47,6 +49,7 @@ npm test                      # testes da lógica e da fila offline (Node 20+)
 | `index.html`, `style.css` | Estrutura e visual |
 | `js/app.js` | Telas, navegação e ações |
 | `js/catalog.js` | Setores, produtos e calendário da estação |
+| `js/recipes.js` | Receitas prontas |
 | `js/logic.js` | Cálculos puros (quantidades, totais, histórico) — testados |
 | `js/store.js` | Supabase + cache local + fila offline — testado |
 | `supabase/schema.sql` | Tabelas e regras de segurança |

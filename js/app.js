@@ -3,8 +3,9 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from "../config.js";
 import { CATEGORIES, CATEGORY_NAMES, PRODUCTS, UNITS, SEASON, categoryOf } from "./catalog.js";
 import {
   brl, fmtNum, parseNum, fmtQty, stepFor, priceLabel, lineTotal, nameKey, searchCatalog, findProduct,
-  groupItems, progress, monthlySpend, lastPrices, frequentItems, unitHint, estimate,
+  groupItems, progress, monthlySpend, lastPrices, frequentItems, unitHint, estimate, scaleQty, planRecipeAdd,
 } from "./logic.js";
+import { STARTERS } from "./recipes.js";
 import { initStore, read, write, flush, cacheGet, cacheSet, pendingCount, onQueueChange } from "./store.js";
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -25,6 +26,9 @@ const state = {
   catIdx: 0,
   signUp: false,
   offline: false,
+  recipes: [], // receitas do usuário (com items)
+  rx: null, // estado da tela de receita: { id, servings, off: Set }
+  draft: null, // receita em edição
 };
 
 const PLACES = [
@@ -334,7 +338,7 @@ async function route() {
     if (a !== "lista" || !b) unsubscribe();
     if (a !== "lista" && a !== "finalizar") state.list = null;
     if (!a) { setTab("home"); current = renderHome; await Promise.all([loadLists(), loadDone()]); await loadActiveItems(); }
-    else if (a === "categorias") { setTab("cats"); current = renderCats; await Promise.all([loadLists(), loadDone()]); await loadActiveItems(); }
+    else if (a === "categorias") { setTab("none"); current = renderCats; await Promise.all([loadLists(), loadDone()]); await loadActiveItems(); }
     else if (a === "listas") { setTab("list"); current = renderLists; await loadLists(); }
     else if (a === "lista" && !b) {
       const l = await ensureActiveList();
@@ -345,6 +349,11 @@ async function route() {
     else if (a === "finalizar") { setTab(null); await openList(b); current = renderFinish; }
     else if (a === "historico" && b) { setTab("history"); await loadDone(); current = () => renderTrip(b); }
     else if (a === "historico") { setTab("history"); current = renderHistory; await loadDone(); }
+    else if (a === "receitas" && b === "nova-copia" && state.draft) { setTab("recipes"); await loadRecipes(); current = renderRecipeEditor; }
+    else if (a === "receitas" && b === "nova") { setTab("recipes"); await loadRecipes(); startDraft(null); current = renderRecipeEditor; }
+    else if (a === "receitas" && b && path.endsWith("/editar")) { setTab("recipes"); await loadRecipes(); if (state.draft?.id !== b) startDraft(findRecipe(b)); current = renderRecipeEditor; }
+    else if (a === "receitas" && b) { setTab("recipes"); await Promise.all([loadRecipes(), loadDone()]); current = () => renderRecipe(b); }
+    else if (a === "receitas") { setTab("recipes"); state.draft = null; current = renderRecipes; await loadRecipes(); }
     else if (a === "perfil") { setTab("profile"); current = renderProfile; await loadDone(); }
     else { location.replace("#/"); return; }
   } catch (e) {
@@ -458,7 +467,7 @@ function searchBox(placeholder) {
     </div>`;
 }
 
-function bindSearch({ allowCustom = false } = {}) {
+function bindSearch({ allowCustom = false, onPick = addProduct } = {}) {
   const input = $("#search");
   const box = $("#suggest");
   if (!input) return;
@@ -487,7 +496,7 @@ function bindSearch({ allowCustom = false } = {}) {
     const p = b.dataset.act === "pick" ? PRODUCTS.find((x) => x.name === name) : guessProduct(name);
     input.value = "";
     box.hidden = true;
-    await addProduct(p);
+    await onPick(p);
     $("#search")?.focus();
   };
 }
@@ -603,6 +612,7 @@ function renderLists() {
 // ---------- Lista ----------
 function itemRow(i) {
   const sub = [];
+  if (i.recipe) sub.push(`para: ${esc(i.recipe)}`);
   if (i.note) sub.push(esc(i.note));
   if (i.unit_price != null) sub.push(`<span class="num">${brl.format(lineTotal(i))}</span>`);
   return `
@@ -1168,6 +1178,278 @@ function renderProfile() {
   };
 }
 
+// ---------- Receitas ----------
+const RECIPE_EMOJIS = ["🍲", "🍛", "🍝", "🥘", "🍗", "🥩", "🐟", "🥗", "🍳", "🥪", "🍕", "🌮", "🍰", "🥕", "🍓", "☕", "🥤", "🍜"];
+
+function normRecipe(r) {
+  const items = [...(r.recipe_items || r.items || [])].sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+  const { recipe_items, ...rest } = r;
+  return { ...rest, items };
+}
+
+async function loadRecipes() {
+  if (pendingCount()) {
+    state.recipes = cacheGet("recipes", []);
+    return;
+  }
+  const r = await read("recipes", () => sb.from("recipes").select("*, recipe_items(*)").order("name"));
+  state.recipes = (r.data || []).map(normRecipe);
+}
+function saveRecipesCache() {
+  cacheSet("recipes", state.recipes.map(({ items, ...r }) => ({ ...r, recipe_items: items })));
+}
+const findRecipe = (id) => state.recipes.find((r) => r.id === id) || STARTERS.find((r) => r.id === id) || null;
+
+function recipeCard(r) {
+  return `<a class="trip" href="#/receitas/${r.id}">
+    <span class="trip-ic" aria-hidden="true">${r.emoji || "🍲"}</span>
+    <span class="trip-body"><strong>${esc(r.name)}</strong><span>${r.items.length} ingredientes · rende ${r.servings} ${r.servings > 1 ? "porções" : "porção"}</span></span>
+    ${icon("chev")}
+  </a>`;
+}
+
+function renderRecipes() {
+  view.innerHTML = `
+    <header class="head">
+      <div class="head-text"><h1 class="title">Receitas</h1><p class="sub">Escolha uma receita e os ingredientes vão para a lista</p></div>
+      <a class="round" href="#/receitas/nova" aria-label="Nova receita">${icon("plus")}</a>
+    </header>
+    <div class="section-h"><h2>Suas receitas</h2>${state.recipes.length ? `<a href="#/receitas/nova">Nova receita</a>` : ""}</div>
+    ${state.recipes.length ? `<div class="stack">${state.recipes.map(recipeCard).join("")}</div>` : `
+      <a class="option" href="#/receitas/nova" style="text-decoration:none">
+        <span class="e" aria-hidden="true">📝</span>
+        <span class="t"><strong>Criar minha primeira receita</strong><small>Ou abra uma sugestão abaixo e toque em “Copiar para editar”.</small></span>
+        ${icon("plus")}
+      </a>`}
+    <div class="section-h"><h2>Sugestões</h2></div>
+    <div class="stack">${STARTERS.map(recipeCard).join("")}</div>`;
+}
+
+function renderRecipe(id) {
+  const r = findRecipe(id);
+  if (!r) {
+    view.innerHTML = `<div class="empty"><span class="big">🍲</span><h3>Receita não encontrada</h3><a class="btn ghost" href="#/receitas">Ver receitas</a></div>`;
+    return;
+  }
+  if (state.rx?.id !== id) state.rx = { id, servings: r.servings, off: new Set() };
+  const rx = state.rx;
+  const factor = rx.servings / r.servings;
+  const chosen = r.items.filter((_, i) => !rx.off.has(i)).length;
+  view.innerHTML = `
+    <header class="head">
+      <a class="round" href="#/receitas" aria-label="Voltar">${icon("back")}</a>
+      <div class="head-text"><h1 class="title sm">${esc(r.name)}</h1><p class="sub">${r.starter ? "Sugestão do app" : "Sua receita"} · rende ${r.servings} ${r.servings > 1 ? "porções" : "porção"}</p></div>
+      <span class="sheet-art" aria-hidden="true" style="width:56px;height:56px;font-size:1.9rem"><i class="tint" style="background:#FBEBD6"></i><span>${r.emoji || "🍲"}</span></span>
+    </header>
+
+    <div class="panel row between">
+      <div><strong>Vou fazer</strong><div class="hint">As quantidades se ajustam</div></div>
+      <div class="stepper">
+        <button type="button" data-act="rx-serv" data-d="-1" aria-label="Menos porções" ${rx.servings <= 1 ? "disabled" : ""}>${icon("minus")}</button>
+        <input value="${rx.servings}" inputmode="numeric" aria-label="Porções" data-rx-serv style="width:56px">
+        <span class="u">porç${rx.servings > 1 ? "ões" : "ão"}</span>
+        <button type="button" data-act="rx-serv" data-d="1" aria-label="Mais porções">${icon("plus")}</button>
+      </div>
+    </div>
+
+    <div class="group-h"><strong>Ingredientes</strong><span>Desmarque o que já tem em casa</span></div>
+    <ul class="items">
+      ${r.items.map((it, i) => {
+        const q = scaleQty(it.quantity, it.unit, factor);
+        const on = !rx.off.has(i);
+        return `<li class="item rx-ing ${on ? "on" : "off"}" data-i="${i}">
+          <button class="tick" data-act="rx-toggle" role="checkbox" aria-checked="${on}" aria-label="Levar ${esc(it.name)}">${icon("check")}</button>
+          <span class="item-emoji" aria-hidden="true">${it.emoji || categoryOf(it.category).emoji}</span>
+          <span class="item-body"><span class="item-name">${esc(it.name)}</span>${on ? "" : `<span class="item-sub">Já tenho em casa</span>`}</span>
+          <span class="item-qty num">${esc(fmtQty(q, it.unit))}</span>
+        </li>`;
+      }).join("")}
+    </ul>
+
+    <button class="btn primary block" data-act="rx-add" style="margin-top:18px" ${chosen ? "" : "disabled"}>${icon("cart")} ${chosen ? `Adicionar ${chosen} ${chosen > 1 ? "ingredientes" : "ingrediente"} à lista` : "Nenhum ingrediente marcado"}</button>
+    <div class="row" style="margin-top:10px;gap:10px">
+      ${r.starter
+        ? `<button class="btn ghost" style="flex:1" data-act="rx-copy">${icon("copy")} Copiar para editar</button>`
+        : `<a class="btn ghost" style="flex:1" href="#/receitas/${r.id}/editar">${icon("edit")} Editar</a>
+           <button class="btn ghost" data-act="rx-delete" aria-label="Excluir receita">${icon("trash")}</button>`}
+    </div>`;
+  const inp = view.querySelector("[data-rx-serv]");
+  inp.onchange = () => {
+    const n = Math.round(parseNum(inp.value) || 0);
+    if (n >= 1 && n <= 100) rx.servings = n;
+    rerender();
+  };
+}
+
+async function addRecipeToList(r) {
+  const rx = state.rx;
+  const factor = rx.servings / r.servings;
+  const ings = r.items.filter((_, i) => !rx.off.has(i))
+    .map((it) => ({ name: it.name, category: it.category, unit: it.unit, emoji: it.emoji, quantity: scaleQty(it.quantity, it.unit, factor) }));
+  if (!ings.length) return;
+  const list = await ensureActiveList();
+  const items = [...(await getItemsOf(list.id))];
+  const plan = planRecipeAdd(items, ings, r.name);
+  try {
+    for (const u of plan.updates) {
+      const patch = { quantity: u.quantity, checked: false, recipe: u.recipe };
+      Object.assign(u.item, patch);
+      await write("items", "update", u.item.id, patch);
+    }
+    for (const ing of plan.inserts) {
+      const last = state.prices.get(nameKey(ing.name));
+      const row = {
+        id: uuid(), list_id: list.id, name: ing.name, category: ing.category || "Outros", unit: ing.unit,
+        quantity: ing.quantity, unit_price: last && last.unit === ing.unit ? last.price : null,
+        emoji: ing.emoji || null, note: null, checked: false, recipe: ing.recipe,
+      };
+      items.push({ ...row, created_at: new Date().toISOString() });
+      await write("items", "insert", row.id, row);
+    }
+  } catch (e) {
+    fail(e);
+  }
+  cacheSet("items:" + list.id, items);
+  const l = state.lists.find((x) => x.id === list.id);
+  if (l) { l.items = items.map(({ id, checked }) => ({ id, checked })); saveListsCache(); }
+  const n = plan.inserts.length, m = plan.updates.length;
+  toast(`${n} ${n === 1 ? "item novo" : "itens novos"}${m ? `, ${m} somado${m > 1 ? "s" : ""}` : ""} em “${list.name}”`, {
+    label: "Ver lista", run: () => (location.hash = `#/lista/${list.id}`),
+  });
+}
+
+function startDraft(r) {
+  state.draft = r
+    ? { id: r.starter ? null : r.id, name: r.name, emoji: r.emoji || "🍲", servings: r.servings, items: r.items.map((i) => ({ ...i })) }
+    : { id: null, name: "", emoji: "🍲", servings: 4, items: [] };
+  if (r && !r.starter) state.draft.id = r.id;
+}
+
+function renderRecipeEditor() {
+  const d = state.draft;
+  if (!d) return (location.hash = "#/receitas");
+  view.innerHTML = `
+    <header class="head">
+      <a class="round" href="${d.id ? `#/receitas/${d.id}` : "#/receitas"}" aria-label="Cancelar">${icon("back")}</a>
+      <div class="head-text"><h1 class="title sm">${d.id ? "Editar receita" : "Nova receita"}</h1></div>
+    </header>
+    <form id="rx-form" class="stack" style="gap:18px" novalidate>
+      <label class="lbl">Nome<input class="input" name="name" maxlength="80" placeholder="Ex.: Strogonoff da vó" value="${esc(d.name)}" required></label>
+      <div class="lbl">Ícone
+        <div class="chips" role="group" aria-label="Ícone">${RECIPE_EMOJIS.map((e) => `<button type="button" class="chip" data-emoji="${e}" aria-pressed="${e === d.emoji}" style="font-size:1.3rem;padding:0 12px">${e}</button>`).join("")}</div>
+      </div>
+      <div class="row between">
+        <strong>Rende</strong>
+        <div class="stepper">
+          <button type="button" data-serv="-1" aria-label="Menos porções">${icon("minus")}</button>
+          <input name="servings" inputmode="numeric" value="${d.servings}" aria-label="Porções" style="width:56px">
+          <span class="u">porções</span>
+          <button type="button" data-serv="1" aria-label="Mais porções">${icon("plus")}</button>
+        </div>
+      </div>
+      <div>
+        <div class="group-h" style="margin-top:0"><strong>Ingredientes</strong><span class="num">${d.items.length}</span></div>
+        <ul class="items" id="rx-items">
+          ${d.items.map((it, i) => `
+            <li class="item rx-edit" data-i="${i}">
+              <span class="item-emoji" aria-hidden="true">${it.emoji || categoryOf(it.category).emoji}</span>
+              <span class="item-name">${esc(it.name)}</span>
+              <button type="button" class="round" data-rm="${i}" aria-label="Remover ${esc(it.name)}">${icon("x")}</button>
+              <div class="rx-qty">
+                <input class="input num" data-f="quantity" inputmode="decimal" value="${fmtNum(it.quantity)}" aria-label="Quantidade de ${esc(it.name)}">
+                <select class="input" data-f="unit" aria-label="Medida de ${esc(it.name)}">
+                  ${UNITS.map((u) => `<option value="${u.id}" ${u.id === it.unit ? "selected" : ""}>${esc(u.label)}</option>`).join("")}
+                </select>
+              </div>
+            </li>`).join("")}
+        </ul>
+        ${searchBox("Adicionar ingrediente")}
+      </div>
+      <p id="rx-msg" class="msg err" role="status"></p>
+      <button class="btn primary block">${icon("check")} Salvar receita</button>
+    </form>`;
+  const f = $("#rx-form");
+  const keep = () => {
+    d.name = f.name.value;
+    const s = Math.round(parseNum(f.servings.value) || 0);
+    if (s >= 1 && s <= 100) d.servings = s;
+    for (const li of f.querySelectorAll("#rx-items li")) {
+      const it = d.items[Number(li.dataset.i)];
+      const q = parseNum(li.querySelector('[data-f="quantity"]').value);
+      if (q) it.quantity = q;
+      it.unit = li.querySelector('[data-f="unit"]').value;
+    }
+  };
+  f.onclick = (e) => {
+    const b = e.target.closest("button[type=button]");
+    if (!b) return;
+    keep();
+    if (b.dataset.emoji) d.emoji = b.dataset.emoji;
+    if (b.dataset.serv) d.servings = Math.min(100, Math.max(1, d.servings + Number(b.dataset.serv)));
+    if (b.dataset.rm) d.items.splice(Number(b.dataset.rm), 1);
+    renderRecipeEditor();
+  };
+  bindSearch({
+    allowCustom: true,
+    onPick: (p) => {
+      keep();
+      if (d.items.some((i) => nameKey(i.name) === nameKey(p.name))) return toast(`${p.name} já está na receita`);
+      d.items.push({ name: p.name, category: p.cat || "Outros", unit: p.unit || "un", quantity: defaultQty(p.unit || "un"), emoji: p.emoji || null });
+      renderRecipeEditor();
+    },
+  });
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    keep();
+    const msg = $("#rx-msg");
+    const name = d.name.trim();
+    if (!name) { f.name.focus(); return (msg.textContent = "Dê um nome para a receita."); }
+    if (!d.items.length) return (msg.textContent = "Adicione pelo menos um ingrediente.");
+    const bad = [...f.querySelectorAll('[data-f="quantity"]')].find((x) => !parseNum(x.value));
+    if (bad) { bad.focus(); return (msg.textContent = "Digite quantidades maiores que zero."); }
+    f.querySelector(".btn.primary").disabled = true;
+    try {
+      await saveRecipe({ ...d, name });
+    } catch (err) {
+      fail(err);
+      f.querySelector(".btn.primary").disabled = false;
+    }
+  };
+}
+
+async function saveRecipe(d) {
+  const isNew = !d.id;
+  const id = d.id || uuid();
+  const head = { name: d.name, emoji: d.emoji, servings: d.servings };
+  const before = isNew ? null : state.recipes.find((r) => r.id === id);
+  if (isNew) await write("recipes", "insert", id, { id, ...head });
+  else await write("recipes", "update", id, head);
+  const keepIds = new Set();
+  const items = [];
+  for (const [position, it] of d.items.entries()) {
+    const row = { name: it.name, category: it.category || "Outros", quantity: it.quantity, unit: it.unit, emoji: it.emoji || null, position };
+    if (it.id && !isNew) {
+      keepIds.add(it.id);
+      await write("recipe_items", "update", it.id, row);
+      items.push({ ...row, id: it.id, recipe_id: id });
+    } else {
+      const nid = uuid();
+      await write("recipe_items", "insert", nid, { id: nid, recipe_id: id, ...row });
+      items.push({ ...row, id: nid, recipe_id: id });
+    }
+  }
+  for (const old of before?.items || []) {
+    if (!keepIds.has(old.id)) await write("recipe_items", "delete", old.id);
+  }
+  const rec = { id, ...head, user_id: state.user.id, items };
+  state.recipes = [...state.recipes.filter((r) => r.id !== id), rec].sort((a, b) => a.name.localeCompare(b.name));
+  saveRecipesCache();
+  state.draft = null;
+  state.rx = null;
+  toast(isNew ? "Receita criada" : "Receita salva");
+  location.hash = `#/receitas/${id}`;
+}
+
 // ---------- Ações (delegação de eventos) ----------
 async function onAction(e) {
   const t = e.target.closest("[data-act]");
@@ -1241,6 +1523,41 @@ async function onAction(e) {
       return;
     case "repeat":
       return repeatTrip(t.dataset.id);
+    case "rx-serv": {
+      const n = state.rx.servings + Number(t.dataset.d);
+      if (n >= 1 && n <= 100) state.rx.servings = n;
+      return rerender();
+    }
+    case "rx-toggle": {
+      const i = Number(t.closest("[data-i]").dataset.i);
+      if (state.rx.off.has(i)) state.rx.off.delete(i); else state.rx.off.add(i);
+      return rerender();
+    }
+    case "rx-add": {
+      const r = findRecipe(state.rx.id);
+      t.disabled = true;
+      if (r) await addRecipeToList(r);
+      t.disabled = false;
+      return;
+    }
+    case "rx-copy": {
+      const r = findRecipe(state.rx.id);
+      if (!r) return;
+      startDraft(r);
+      state.draft.name = r.name;
+      location.hash = "#/receitas/nova-copia";
+      return;
+    }
+    case "rx-delete": {
+      const r = findRecipe(state.rx.id);
+      if (!r || !(await confirmSheet("Excluir receita?", `“${r.name}” será apagada. As listas não mudam.`, "Excluir"))) return;
+      await write("recipes", "delete", r.id).catch(fail);
+      state.recipes = state.recipes.filter((x) => x.id !== r.id);
+      saveRecipesCache();
+      toast("Receita excluída");
+      location.hash = "#/receitas";
+      return;
+    }
     case "del-trip": {
       const d = state.done.find((x) => x.id === t.dataset.id);
       if (!d || !(await confirmSheet("Excluir do histórico?", "A compra e os preços anotados nela serão apagados.", "Excluir"))) return;

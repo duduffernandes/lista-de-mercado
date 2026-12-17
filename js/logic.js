@@ -145,3 +145,58 @@ export function unitHint(item) {
 export function estimate(items) {
   return items.reduce((s, i) => s + lineTotal(i), 0);
 }
+
+// ---------- Receitas ----------
+const WEIGHT = new Set(["kg", "g"]);
+const compatible = (a, b) => a === b || (WEIGHT.has(a) && WEIGHT.has(b));
+function convert(q, from, to) {
+  if (from === to) return q;
+  if (from === "g" && to === "kg") return q / 1000;
+  if (from === "kg" && to === "g") return q * 1000;
+  return q;
+}
+const round3 = (n) => Math.round(n * 1000) / 1000;
+
+/** Quantidade ajustada às porções: g de 10 em 10, kg/L de 0,1 em 0,1, contagens para cima. Nunca zero. */
+export function scaleQty(q, unit, factor) {
+  const x = Number(q) * factor;
+  if (unit === "g") return Math.max(10, Math.round(x / 10) * 10);
+  if (unit === "kg" || unit === "l") return Math.max(0.1, Math.round(x * 10) / 10);
+  return Math.max(1, Math.ceil(x - 1e-9));
+}
+
+/** "Strogonoff" + "Lasanha" -> "Strogonoff, Lasanha" (sem repetir, até 80 caracteres) */
+export function addRecipeTag(tag, name) {
+  const parts = tag ? tag.split(", ").filter(Boolean) : [];
+  if (!parts.includes(name)) parts.push(name);
+  let out = parts.join(", ");
+  while (out.length > 80 && parts.length > 1) { parts.shift(); out = parts.join(", "); }
+  return out.slice(0, 80);
+}
+
+/** Decide o que somar a itens existentes e o que inserir. Itens somados voltam a "faltando". */
+export function planRecipeAdd(listItems, ingredients, recipeName) {
+  const merged = [];
+  for (const ing of ingredients) {
+    const k = nameKey(ing.name);
+    const same = merged.find((m) => m.k === k && compatible(m.unit, ing.unit));
+    if (same) same.quantity = round3(same.quantity + convert(Number(ing.quantity), ing.unit, same.unit));
+    else merged.push({ ...ing, k, quantity: Number(ing.quantity) });
+  }
+  const updates = [];
+  const inserts = [];
+  for (const { k, ...ing } of merged) {
+    const item = listItems.find((i) => nameKey(i.name) === k && compatible(i.unit, ing.unit));
+    if (item) {
+      updates.push({
+        item,
+        quantity: round3(Number(item.quantity) + convert(ing.quantity, ing.unit, item.unit)),
+        checked: false,
+        recipe: addRecipeTag(item.recipe, recipeName),
+      });
+    } else {
+      inserts.push({ ...ing, recipe: recipeName });
+    }
+  }
+  return { updates, inserts };
+}

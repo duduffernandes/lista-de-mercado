@@ -88,7 +88,7 @@ const RAW = [
   // Mercearia
   ["Arroz tipo 1", "🍚", M, "pct"], ["Arroz integral", "🍚", M, "pct"], ["Feijão carioca", "🫘", M, "pct"],
   ["Feijão preto", "🫘", M, "pct"], ["Lentilha", "🫘", M, "pct"], ["Grão-de-bico", "🫘", M, "pct"],
-  ["Macarrão espaguete", "🍝", M, "pct"], ["Macarrão parafuso", "🍝", M, "pct"], ["Macarrão instantâneo", "🍜", M, "un"],
+  ["Macarrão espaguete", "🍝", M, "pct"], ["Macarrão parafuso", "🍝", M, "pct"], ["Macarrão instantâneo", "🍜", M, "un"], ["Massa para lasanha", "🍝", M, "pct"],
   ["Farinha de trigo", "🌾", M, "pct"], ["Farinha de mandioca", "🌾", M, "pct"], ["Farofa pronta", "🌾", M, "pct"],
   ["Fubá", "🌽", M, "pct"], ["Tapioca (goma)", "⚪", M, "pct"], ["Aveia", "🌾", M, "pct"],
   ["Açúcar", "🍬", M, "pct"], ["Açúcar mascavo", "🍬", M, "pct"], ["Adoçante", "🍬", M, "un"],

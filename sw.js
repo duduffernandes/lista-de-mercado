@@ -1,8 +1,8 @@
 // Guarda os arquivos do app (e as bibliotecas/fontes) para abrir rápido e funcionar sem internet.
 // Os dados vêm do Supabase; sem rede, o app usa a cópia salva no aparelho.
-const CACHE = "feira-v3";
+const CACHE = "feira-v4";
 const ASSETS = [
-  "./", "index.html", "style.css", "config.js", "js/app.js", "js/catalog.js", "js/logic.js", "js/store.js",
+  "./", "index.html", "style.css", "config.js", "js/app.js", "js/catalog.js", "js/logic.js", "js/store.js", "js/recipes.js",
   "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png",
 ];
 const CDN = ["https://cdn.jsdelivr.net", "https://fonts.googleapis.com", "https://fonts.gstatic.com"];
