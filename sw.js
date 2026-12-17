@@ -1,6 +1,6 @@
 // Service worker simples: guarda os arquivos do app para abrir rápido e funcionar como PWA.
 // Os dados (Supabase) sempre vêm da rede.
-const CACHE = "mercado-v1";
+const CACHE = "mercado-v2";
 const ASSETS = ["./", "index.html", "style.css", "app.js", "config.js", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", (e) => {

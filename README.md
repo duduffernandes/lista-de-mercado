@@ -7,13 +7,11 @@ Sem etapa de build: é HTML, CSS e JavaScript puros.
 
 ## Configuração (uma vez)
 
-### 1. Supabase
-1. Crie uma conta e um projeto em <https://supabase.com> (plano gratuito serve).
-2. No painel, abra **SQL Editor → New query**, cole o conteúdo de [`supabase/schema.sql`](supabase/schema.sql) e clique em **Run**.
-3. Em **Project Settings → API** (ou botão **Connect**), copie a **Project URL** e a chave **anon / publishable**.
-4. Cole os dois valores em [`config.js`](config.js).
-   - A chave anon é pública; quem protege os dados são as regras RLS do `schema.sql` (cada usuário só vê o que é seu).
-   - **Nunca** use a chave `service_role` / `secret` no app.
+### 1. Supabase ✅ (já feito)
+O projeto **Pessoal** (região São Paulo) já tem as tabelas e regras de segurança de [`supabase/schema.sql`](supabase/schema.sql),
+e o [`config.js`](config.js) já aponta para ele.
+- A chave usada é a *publishable*, pública por natureza; quem protege os dados são as regras RLS (cada usuário só vê o que é seu).
+- **Nunca** use a chave `service_role` / `secret` no app.
 
 ### 2. GitHub Pages
 1. No repositório: **Settings → Pages → Build and deployment → Source: Deploy from a branch**, branch `main`, pasta `/ (root)`, **Save**.
