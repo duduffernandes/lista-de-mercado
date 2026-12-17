@@ -144,3 +144,19 @@ export const CATEGORY_NAMES = CATEGORIES.map((c) => c.name);
 export function categoryOf(name) {
   return CATEGORIES.find((c) => c.name === name) || CATEGORIES[CATEGORIES.length - 1];
 }
+
+// Frutas e legumes da estação por mês (referência aproximada do calendário da Ceagesp)
+export const SEASON = {
+  0: ["Abacaxi", "Ameixa", "Pêssego", "Manga Palmer", "Uva Itália", "Melancia", "Figo", "Maracujá", "Abobrinha", "Pepino", "Milho verde"],
+  1: ["Abacaxi", "Ameixa", "Goiaba", "Manga Tommy", "Uva Itália", "Figo", "Maracujá", "Pimentão vermelho", "Quiabo", "Berinjela"],
+  2: ["Abacate", "Goiaba", "Caqui", "Maçã Gala", "Uva Itália", "Pera", "Maracujá", "Jiló", "Quiabo", "Chuchu"],
+  3: ["Abacate", "Caqui", "Maçã Fuji", "Banana-nanica", "Kiwi", "Pera", "Tangerina (mexerica)", "Mandioquinha", "Inhame", "Batata-doce"],
+  4: ["Abacate", "Caqui", "Kiwi", "Laranja-lima", "Tangerina (mexerica)", "Maçã Fuji", "Mandioquinha", "Brócolis", "Couve-flor", "Inhame"],
+  5: ["Laranja-pera", "Tangerina (mexerica)", "Morango", "Kiwi", "Abacate", "Brócolis", "Couve-manteiga", "Mandioca (aipim)", "Cenoura", "Rúcula"],
+  6: ["Laranja-pera", "Tangerina (mexerica)", "Morango", "Banana-prata", "Kiwi", "Brócolis", "Espinafre", "Agrião", "Cenoura", "Beterraba"],
+  7: ["Laranja-pera", "Morango", "Banana-prata", "Abacaxi", "Tangerina (mexerica)", "Alface crespa", "Couve-flor", "Agrião", "Beterraba", "Cenoura"],
+  8: ["Morango", "Abacaxi", "Manga Palmer", "Laranja-pera", "Banana-prata", "Alface americana", "Rúcula", "Beterraba", "Cebola", "Repolho"],
+  9: ["Abacaxi", "Manga Tommy", "Melão amarelo", "Morango", "Caju", "Tomate italiano", "Pepino", "Abobrinha", "Cebola", "Alface crespa"],
+  10: ["Abacaxi", "Manga Palmer", "Melancia", "Melão amarelo", "Pêssego", "Cereja", "Caju", "Tomate italiano", "Pimentão verde", "Vagem"],
+  11: ["Abacaxi", "Manga Palmer", "Melancia", "Pêssego", "Ameixa", "Cereja", "Uva Itália", "Mirtilo", "Milho verde", "Pepino"],
+};

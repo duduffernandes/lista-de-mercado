@@ -3,92 +3,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Lista de Mercado</title>
-  <meta name="theme-color" content="#1f7a4d">
+  <title>Feira — lista de compras</title>
+  <meta name="description" content="Monte a lista da feira, marque o que já pegou e acompanhe quanto está gastando.">
+  <meta name="theme-color" content="#F4F6F1" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0F1712" media="(prefers-color-scheme: dark)">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="topbar">
-    <button id="back-btn" class="icon-btn" hidden aria-label="Voltar">‹</button>
-    <h1 id="title">Lista de Mercado</h1>
-    <button id="logout-btn" class="text-btn" hidden>Sair</button>
-  </header>
+  <div class="app">
+    <div id="offline-bar" class="offline-bar" hidden role="status"></div>
+    <main id="view" tabindex="-1"></main>
 
-  <main>
-    <!-- Login -->
-    <section id="auth-view" hidden>
-      <form id="auth-form" class="card">
-        <h2 id="auth-heading">Entrar</h2>
-        <label>E-mail <input type="email" name="email" required autocomplete="email"></label>
-        <label>Senha <input type="password" name="password" required minlength="6" autocomplete="current-password"></label>
-        <button type="submit" class="primary" id="auth-submit">Entrar</button>
-        <p class="muted">
-          <span id="auth-switch-text">Não tem conta?</span>
-          <button type="button" class="link" id="auth-switch">Criar conta</button>
-        </p>
-        <p id="auth-msg" class="msg" role="status"></p>
-      </form>
-    </section>
+    <nav id="tabbar" class="tabbar" hidden aria-label="Navegação principal">
+      <a href="#/" data-tab="home"><svg><use href="#i-home"/></svg><span>Início</span></a>
+      <a href="#/categorias" data-tab="cats"><svg><use href="#i-grid"/></svg><span>Categorias</span></a>
+      <a href="#/lista" data-tab="list"><svg><use href="#i-list"/></svg><span>Lista</span><b id="tab-count" hidden></b></a>
+      <a href="#/historico" data-tab="history"><svg><use href="#i-clock"/></svg><span>Histórico</span></a>
+      <a href="#/perfil" data-tab="profile"><svg><use href="#i-user"/></svg><span>Perfil</span></a>
+    </nav>
+  </div>
 
-    <!-- Listas -->
-    <section id="lists-view" hidden>
-      <form id="new-list-form" class="row">
-        <input name="name" placeholder="Nova lista (ex.: Mercado do mês)" required maxlength="80">
-        <button class="primary">Criar</button>
-      </form>
-      <ul id="lists" class="cards"></ul>
-      <p id="lists-empty" class="empty" hidden>Nenhuma lista ainda. Crie a primeira acima.</p>
-    </section>
+  <dialog id="sheet" class="sheet" aria-labelledby="sheet-title"></dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-    <!-- Itens -->
-    <section id="items-view" hidden>
-      <form id="new-item-form" class="card item-form">
-        <input name="name" placeholder="Item (ex.: Arroz 5kg)" required maxlength="120" class="full">
-        <select name="category" aria-label="Categoria"></select>
-        <input name="quantity" type="number" min="0.001" step="any" value="1" aria-label="Quantidade" title="Quantidade">
-        <input name="unit_price" type="number" min="0" step="0.01" placeholder="Preço un. (R$)" aria-label="Preço unitário">
-        <button class="primary">Adicionar</button>
-      </form>
+  <!-- Ícones -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></symbol>
+      <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></symbol>
+      <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".9"/><circle cx="4.5" cy="12" r=".9"/><circle cx="4.5" cy="18" r=".9"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+      <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+      <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></symbol>
+      <symbol id="i-share" viewBox="0 0 24 24"><circle cx="17" cy="5.5" r="2.5"/><circle cx="7" cy="12" r="2.5"/><circle cx="17" cy="18.5" r="2.5"/><path d="m9.2 10.8 5.6-3.9M9.2 13.2l5.6 3.9"/></symbol>
+      <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/></symbol>
+      <symbol id="i-cart" viewBox="0 0 24 24"><path d="M3 4h2.2l2.1 10.2a1.5 1.5 0 0 0 1.5 1.2h8.4a1.5 1.5 0 0 0 1.5-1.1L20.5 8H6.2"/><circle cx="9.5" cy="19.5" r="1.3"/><circle cx="17" cy="19.5" r="1.3"/></symbol>
+      <symbol id="i-store" viewBox="0 0 24 24"><path d="M4 9.5 5.5 4h13L20 9.5a2.7 2.7 0 0 1-5.3.4 2.7 2.7 0 0 1-5.4 0 2.7 2.7 0 0 1-5.3-.4zM5.5 12v8h13v-8M10 20v-4.5h4V20"/></symbol>
+      <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M4 11V9.5A3.5 3.5 0 0 1 7.5 6H19m0 0-3-3m3 3-3 3M20 13v1.5a3.5 3.5 0 0 1-3.5 3.5H5m0 0 3 3m-3-3 3-3"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13"/></symbol>
+      <symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="M3 3l18 18M8.5 16.5a5 5 0 0 1 7 0M5 12.5a10 10 0 0 1 4-2.3M19 12.5a10 10 0 0 0-3.3-2M2 8.8A14.5 14.5 0 0 1 7 6M22 8.8A14.5 14.5 0 0 0 12 5"/><circle cx="12" cy="20" r=".8"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    </defs>
+  </svg>
 
-      <div class="toolbar">
-        <label class="check"><input type="checkbox" id="hide-checked"> Ocultar comprados</label>
-        <button id="clear-checked" class="text-btn">Remover comprados</button>
-      </div>
-
-      <div id="items"></div>
-      <p id="items-empty" class="empty" hidden>Lista vazia. Adicione itens acima.</p>
-
-      <footer class="totals">
-        <div><span>No carrinho</span><strong id="total-checked">R$ 0,00</strong></div>
-        <div><span>Total estimado</span><strong id="total-all">R$ 0,00</strong></div>
-      </footer>
-    </section>
-
-    <p id="config-warning" class="card warn" hidden>
-      Configure <code>config.js</code> com a URL e a chave anon do seu projeto Supabase.
-    </p>
-  </main>
-
-  <dialog id="edit-dialog">
-    <form method="dialog" id="edit-form" class="item-form">
-      <h3>Editar item</h3>
-      <input name="name" required maxlength="120" class="full">
-      <select name="category" aria-label="Categoria"></select>
-      <input name="quantity" type="number" min="0.001" step="any" aria-label="Quantidade">
-      <input name="unit_price" type="number" min="0" step="0.01" placeholder="Preço un. (R$)" aria-label="Preço unitário">
-      <div class="full row end">
-        <button value="delete" class="danger">Excluir</button>
-        <button value="cancel">Cancelar</button>
-        <button value="save" class="primary">Salvar</button>
-      </div>
-    </form>
-  </dialog>
-
-  <div id="toast" role="alert" hidden></div>
-
-  <script type="module" src="app.js"></script>
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>

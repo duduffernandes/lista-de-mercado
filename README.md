@@ -1,47 +1,53 @@
-# 🛒 Lista de Mercado
+# 🧺 Feira — lista de compras
 
-App de lista de compras com login individual, várias listas, categorias por setor e total estimado em R$.
-Usa **Supabase** (login + banco de dados) e é hospedado de graça no **GitHub Pages**. Instalável no celular (PWA).
+App para fazer a feira **pessoalmente** (supermercado, hortifruti ou feira livre): escolha os itens, informe
+quantidade ou peso, marque o que já pegou e acompanhe quanto está gastando. Cada pessoa tem a própria conta e o
+próprio histórico. Funciona no celular (instalável) e no computador.
 
-Sem etapa de build: é HTML, CSS e JavaScript puros.
+Usa **Supabase** (login + banco de dados) e é hospedado de graça no **GitHub Pages**. Sem etapa de build:
+HTML, CSS e JavaScript puros.
 
-## Configuração (uma vez)
+## O que o app faz
+- **Catálogo** com ~300 produtos comuns, por setor, com ícone e unidade padrão — ou digite qualquer item.
+- **Quantidade ou peso**: un, kg, g, maço, dúzia, bandeja, pacote, litro. Estima "≈ 13 bananas" a partir do peso.
+- **Preço opcional** por kg/unidade → total do item, total no carrinho e estimativa da lista.
+- **Orçamento** com aviso quando a estimativa passa do limite (etiqueta amarela no rodapé).
+- **Finalizar feira**: onde comprou, quanto pagou; o que faltou vai para uma nova lista.
+- **Histórico**: gasto por mês, compras anteriores, **último preço pago** de cada item, **repetir lista**.
+- **Comprar de novo** (itens mais frequentes) e **frutas/legumes da estação**.
+- **Compartilhar** a lista com outra conta (família) — atualiza em tempo real.
+- **Sem internet no mercado**: a lista continua funcionando e as marcações são enviadas quando o sinal volta.
+- Modo escuro automático.
 
-### 1. Supabase ✅ (já feito)
-O projeto **Pessoal** (região São Paulo) já tem as tabelas e regras de segurança de [`supabase/schema.sql`](supabase/schema.sql),
-e o [`config.js`](config.js) já aponta para ele.
-- A chave usada é a *publishable*, pública por natureza; quem protege os dados são as regras RLS (cada usuário só vê o que é seu).
-- **Nunca** use a chave `service_role` / `secret` no app.
+## Configuração
+### Supabase ✅ (já feito)
+O projeto **Pessoal** (São Paulo) já tem tabelas, regras de segurança (RLS), compartilhamento e tempo real de
+[`supabase/schema.sql`](supabase/schema.sql). O [`config.js`](config.js) aponta para ele com a chave *publishable*
+(pública por natureza; quem protege os dados são as regras RLS). **Nunca** use a chave `service_role`/`secret` no app.
 
-### 2. GitHub Pages
-1. No repositório: **Settings → Pages → Build and deployment → Source: Deploy from a branch**, branch `main`, pasta `/ (root)`, **Save**.
-2. Em ~1 minuto o app fica em `https://SEU-USUARIO.github.io/NOME-DO-REPO/`.
+### GitHub Pages
+**Settings → Pages → Source: Deploy from a branch**, branch `main`, pasta `/ (root)`.
+O app fica em `https://duduffernandes.github.io/lista-de-mercado/`.
 
-### 3. Ligar o login ao endereço do app
-No Supabase: **Authentication → URL Configuration**
-- **Site URL**: `https://SEU-USUARIO.github.io/NOME-DO-REPO/`
-- **Redirect URLs**: adicione o mesmo endereço.
-
-Assim o link de confirmação enviado por e-mail volta para o app.
-(Se preferir não exigir confirmação de e-mail: **Authentication → Sign In / Providers → Email → desative "Confirm email"**.)
+### Ligar o login ao endereço do app
+Supabase → **Authentication → URL Configuration**: em **Site URL** e **Redirect URLs** coloque o endereço acima.
 
 ## Instalar no celular
-Abra o endereço do app no celular:
-- **Android (Chrome):** menu ⋮ → *Instalar app* / *Adicionar à tela inicial*.
-- **iPhone (Safari):** botão Compartilhar → *Adicionar à Tela de Início*.
+- **Android (Chrome):** menu ⋮ → *Instalar app*.
+- **iPhone (Safari):** Compartilhar → *Adicionar à Tela de Início*.
 
-## Rodar no computador
+## Desenvolvimento
 ```bash
-python3 -m http.server 8000
+python3 -m http.server 8000   # abre em http://localhost:8000
+npm test                      # testes da lógica e da fila offline (Node 20+)
 ```
-Depois abra <http://localhost:8000> (adicione `http://localhost:8000` às Redirect URLs do Supabase se for criar conta localmente).
 
-## Estrutura
 | Arquivo | O que é |
 |---|---|
-| `index.html` | Telas: login, listas, itens |
-| `app.js` | Lógica e acesso ao Supabase |
-| `style.css` | Visual (claro/escuro automático) |
-| `config.js` | URL e chave anon do Supabase |
+| `index.html`, `style.css` | Estrutura e visual |
+| `js/app.js` | Telas, navegação e ações |
+| `js/catalog.js` | Setores, produtos e calendário da estação |
+| `js/logic.js` | Cálculos puros (quantidades, totais, histórico) — testados |
+| `js/store.js` | Supabase + cache local + fila offline — testado |
 | `supabase/schema.sql` | Tabelas e regras de segurança |
-| `manifest.webmanifest`, `sw.js`, `icon*` | PWA |
+| `sw.js`, `manifest.webmanifest`, `icon*` | App instalável / offline |
