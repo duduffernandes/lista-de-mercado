@@ -325,3 +325,6 @@ revoke all on function public.limitar_itens_proprios() from public, anon, authen
 drop trigger if exists limitar_itens_proprios on public.custom_products;
 create trigger limitar_itens_proprios before insert or update of category on public.custom_products
   for each row execute function public.limitar_itens_proprios();
+
+-- Migração dividir_hortifruti: categoria "Hortifruti" virou "Frutas" e "Verduras e legumes" (ovos -> "Frios e laticínios").
+-- Dados antigos foram convertidos no banco; o app também converte o que estiver salvo no aparelho (normCategory).

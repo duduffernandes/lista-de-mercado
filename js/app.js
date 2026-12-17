@@ -1,13 +1,13 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from "../config.js?v=7";
-import { CATEGORIES, CATEGORY_NAMES, PRODUCTS, UNITS, categoryOf } from "./catalog.js?v=7";
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "../config.js?v=8";
+import { CATEGORIES, CATEGORY_NAMES, PRODUCTS, UNITS, categoryOf, normCategory } from "./catalog.js?v=8";
 import {
   brl, fmtNum, parseNum, fmtQty, stepFor, priceLabel, lineTotal, nameKey, searchCatalog, findProduct,
   groupItems, progress, monthlySpend, lastPrices, frequentItems, unitHint, estimate, scaleQty, planRecipeAdd,
   checkCustomName, CUSTOM_LIMIT,
-} from "./logic.js?v=7";
-import { STARTERS } from "./recipes.js?v=7";
-import { initStore, read, write, flush, cacheGet, cacheSet, pendingCount, onQueueChange } from "./store.js?v=7";
+} from "./logic.js?v=8";
+import { STARTERS } from "./recipes.js?v=8";
+import { initStore, read, write, flush, cacheGet, cacheSet, pendingCount, onQueueChange } from "./store.js?v=8";
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = (s, root = document) => root.querySelector(s);
@@ -99,6 +99,12 @@ addEventListener("offline", updateOfflineBar);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 // ---------- Dados ----------
+/** Converte a categoria antiga "Hortifruti" (dividida em Frutas / Verduras e legumes). */
+function fixCats(rows) {
+  for (const r of rows || []) if (r.category === "Hortifruti") r.category = normCategory(r.category, r.name);
+  return rows || [];
+}
+
 const activeId = () => cacheGet("active");
 const setActive = (id) => cacheSet("active", id);
 
@@ -126,6 +132,7 @@ async function loadDone() {
     sb.from("lists").select("id, name, user_id, place_type, place_name, paid_total, finished_at, budget, items(*)")
       .eq("status", "done").order("finished_at", { ascending: false }).limit(200));
   state.done = r.data || [];
+  for (const d of state.done) fixCats(d.items);
   state.prices = lastPrices(state.done);
   state.frequent = frequentItems(state.done);
   return state.done;
@@ -133,13 +140,13 @@ async function loadDone() {
 
 async function loadItems(listId) {
   if (pendingCount()) {
-    state.items = cacheGet("items:" + listId, []);
+    state.items = fixCats(cacheGet("items:" + listId, []));
     return;
   }
   const r = await read("items:" + listId, () =>
     sb.from("items").select("*").eq("list_id", listId).order("created_at"));
   state.offline = r.offline;
-  state.items = r.data || [];
+  state.items = fixCats(r.data);
 }
 
 function syncLocal() {
@@ -171,13 +178,13 @@ async function createList(name, extra = {}) {
 async function getItemsOf(listId) {
   if (state.list?.id === listId) return state.items;
   const cached = cacheGet("items:" + listId);
-  if (pendingCount() && cached) return cached;
+  if (pendingCount() && cached) return fixCats(cached);
   const r = await read("items:" + listId, () => sb.from("items").select("*").eq("list_id", listId));
-  return r.data || [];
+  return fixCats(r.data);
 }
 
 async function loadCustoms() {
-  const fromRow = (r) => ({ id: r.id, name: r.name, cat: r.category, unit: r.unit, emoji: r.emoji, custom: true });
+  const fromRow = (r) => ({ id: r.id, name: r.name, cat: normCategory(r.category, r.name), unit: r.unit, emoji: r.emoji, custom: true });
   if (pendingCount()) {
     state.customs = cacheGet("customs", []).map(fromRow);
     return;
@@ -1204,7 +1211,7 @@ function renderProfile() {
 const RECIPE_EMOJIS = ["🍲", "🍛", "🍝", "🥘", "🍗", "🥩", "🐟", "🥗", "🍳", "🥪", "🍕", "🌮", "🍰", "🥕", "🍓", "☕", "🥤", "🍜"];
 
 function normRecipe(r) {
-  const items = [...(r.recipe_items || r.items || [])].sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+  const items = fixCats([...(r.recipe_items || r.items || [])]).sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
   const { recipe_items, ...rest } = r;
   return { ...rest, items };
 }

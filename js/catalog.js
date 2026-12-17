@@ -2,7 +2,8 @@
 // g = peso médio de uma unidade (gramas), usado para estimar "≈ 12 bananas".
 
 export const CATEGORIES = [
-  { name: "Hortifruti", emoji: "🍎", tint: "#FCE9E6" },
+  { name: "Frutas", emoji: "🍎", tint: "#FCE9E6" },
+  { name: "Verduras e legumes", emoji: "🥬", tint: "#E3F1E2" },
   { name: "Padaria", emoji: "🥖", tint: "#FBEBD6" },
   { name: "Açougue e peixaria", emoji: "🥩", tint: "#FBE3E3" },
   { name: "Frios e laticínios", emoji: "🧀", tint: "#FFF4CC" },
@@ -26,24 +27,24 @@ export const UNITS = [
   { id: "l", label: "Litro", short: "L" },
 ];
 
-const H = "Hortifruti", P = "Padaria", A = "Açougue e peixaria", F = "Frios e laticínios",
+const FR = "Frutas", H = "Verduras e legumes", P = "Padaria", A = "Açougue e peixaria", F = "Frios e laticínios",
   M = "Mercearia", B = "Bebidas", C = "Congelados", L = "Limpeza", HI = "Higiene", PE = "Pet";
 
 // [nome, emoji, categoria, unidade, peso médio (g)?, tag?]
 const RAW = [
   // Frutas
-  ["Banana-prata", "🍌", H, "kg", 120], ["Banana-nanica", "🍌", H, "kg", 150], ["Maçã Fuji", "🍎", H, "kg", 150],
-  ["Maçã Gala", "🍎", H, "kg", 140], ["Maçã verde", "🍏", H, "kg", 160], ["Pera", "🍐", H, "kg", 170],
-  ["Laranja-pera", "🍊", H, "kg", 180], ["Laranja-lima", "🍊", H, "kg", 170], ["Tangerina (mexerica)", "🍊", H, "kg", 130],
-  ["Limão-taiti", "🍋", H, "kg", 80], ["Limão-siciliano", "🍋", H, "kg", 120], ["Abacaxi", "🍍", H, "un"],
-  ["Mamão papaia", "🥭", H, "un"], ["Mamão formosa", "🥭", H, "kg", 1500], ["Manga Palmer", "🥭", H, "kg", 450],
-  ["Manga Tommy", "🥭", H, "kg", 400], ["Melancia", "🍉", H, "un"], ["Melão amarelo", "🍈", H, "un"],
-  ["Uva Itália", "🍇", H, "kg"], ["Uva Thompson (sem semente)", "🍇", H, "bandeja"], ["Morango", "🍓", H, "bandeja"],
-  ["Abacate", "🥑", H, "kg", 500], ["Kiwi", "🥝", H, "kg", 90], ["Goiaba", "🍈", H, "kg", 180],
-  ["Maracujá", "🟡", H, "kg", 150], ["Coco verde", "🥥", H, "un"], ["Coco seco", "🥥", H, "un"],
-  ["Ameixa", "🍑", H, "kg", 60], ["Pêssego", "🍑", H, "kg", 150], ["Caqui", "🍅", H, "kg", 200],
-  ["Pitaya", "🐉", H, "un"], ["Mirtilo", "🫐", H, "bandeja"], ["Acerola", "🍒", H, "kg"],
-  ["Cereja", "🍒", H, "bandeja"], ["Figo", "🟣", H, "bandeja"], ["Caju", "🍎", H, "bandeja"],
+  ["Banana-prata", "🍌", FR, "kg", 120], ["Banana-nanica", "🍌", FR, "kg", 150], ["Maçã Fuji", "🍎", FR, "kg", 150],
+  ["Maçã Gala", "🍎", FR, "kg", 140], ["Maçã verde", "🍏", FR, "kg", 160], ["Pera", "🍐", FR, "kg", 170],
+  ["Laranja-pera", "🍊", FR, "kg", 180], ["Laranja-lima", "🍊", FR, "kg", 170], ["Tangerina (mexerica)", "🍊", FR, "kg", 130],
+  ["Limão-taiti", "🍋", FR, "kg", 80], ["Limão-siciliano", "🍋", FR, "kg", 120], ["Abacaxi", "🍍", FR, "un"],
+  ["Mamão papaia", "🥭", FR, "un"], ["Mamão formosa", "🥭", FR, "kg", 1500], ["Manga Palmer", "🥭", FR, "kg", 450],
+  ["Manga Tommy", "🥭", FR, "kg", 400], ["Melancia", "🍉", FR, "un"], ["Melão amarelo", "🍈", FR, "un"],
+  ["Uva Itália", "🍇", FR, "kg"], ["Uva Thompson (sem semente)", "🍇", FR, "bandeja"], ["Morango", "🍓", FR, "bandeja"],
+  ["Abacate", "🥑", FR, "kg", 500], ["Kiwi", "🥝", FR, "kg", 90], ["Goiaba", "🍈", FR, "kg", 180],
+  ["Maracujá", "🟡", FR, "kg", 150], ["Coco verde", "🥥", FR, "un"], ["Coco seco", "🥥", FR, "un"],
+  ["Ameixa", "🍑", FR, "kg", 60], ["Pêssego", "🍑", FR, "kg", 150], ["Caqui", "🍅", FR, "kg", 200],
+  ["Pitaya", "🐉", FR, "un"], ["Mirtilo", "🫐", FR, "bandeja"], ["Acerola", "🍒", FR, "kg"],
+  ["Cereja", "🍒", FR, "bandeja"], ["Figo", "🟣", FR, "bandeja"], ["Caju", "🍎", FR, "bandeja"],
   // Verduras e ervas
   ["Alface crespa", "🥬", H, "un"], ["Alface americana", "🥬", H, "un"], ["Rúcula", "🥬", H, "maco"],
   ["Agrião", "🥬", H, "maco"], ["Couve-manteiga", "🥬", H, "maco"], ["Espinafre", "🥬", H, "maco"],
@@ -61,8 +62,8 @@ const RAW = [
   ["Berinjela", "🍆", H, "kg", 300], ["Chuchu", "🥒", H, "kg", 300], ["Quiabo", "🥒", H, "g"],
   ["Vagem", "🫛", H, "g"], ["Milho verde", "🌽", H, "un"], ["Gengibre", "🫚", H, "g"],
   ["Cogumelo champignon", "🍄", H, "bandeja"], ["Pimenta dedo-de-moça", "🌶️", H, "g"], ["Jiló", "🟢", H, "g"],
-  ["Inhame", "🥔", H, "kg", 150], ["Rabanete", "🔴", H, "maco"], ["Ovos brancos", "🥚", H, "dz"],
-  ["Ovos vermelhos", "🥚", H, "dz"], ["Ovos de codorna", "🥚", H, "bandeja"],
+  ["Inhame", "🥔", H, "kg", 150], ["Rabanete", "🔴", H, "maco"], ["Ovos brancos", "🥚", F, "dz"],
+  ["Ovos vermelhos", "🥚", F, "dz"], ["Ovos de codorna", "🥚", F, "bandeja"],
   // Padaria
   ["Pão francês", "🥖", P, "un", 50], ["Pão de forma", "🍞", P, "pct"], ["Pão integral", "🍞", P, "pct"],
   ["Pão de queijo", "🧀", P, "kg"], ["Bisnaguinha", "🥐", P, "pct"], ["Croissant", "🥐", P, "un"],
@@ -140,6 +141,14 @@ const RAW = [
 export const PRODUCTS = RAW.map(([name, emoji, cat, unit, g]) => ({ name, emoji, cat, unit, g: g || null }));
 
 export const CATEGORY_NAMES = CATEGORIES.map((c) => c.name);
+
+// "Hortifruti" foi dividido em Frutas e Verduras e legumes: converte dados antigos.
+export function normCategory(category, itemName) {
+  if (category !== "Hortifruti") return category;
+  const k = String(itemName).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const p = PRODUCTS.find((x) => x.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase() === k);
+  return p ? p.cat : "Verduras e legumes";
+}
 
 export function categoryOf(name) {
   return CATEGORIES.find((c) => c.name === name) || CATEGORIES[CATEGORIES.length - 1];

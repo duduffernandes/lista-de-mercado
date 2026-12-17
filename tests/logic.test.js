@@ -53,12 +53,13 @@ test("searchCatalog ignora acentos e prioriza começo do nome", () => {
 test("groupItems agrupa por categoria na ordem do mercado e pegos por último", () => {
   const g = groupItems([
     { name: "Arroz", category: "Mercearia", checked: false },
-    { name: "Banana", category: "Hortifruti", checked: true },
-    { name: "Alface", category: "Hortifruti", checked: false },
+    { name: "Banana", category: "Frutas", checked: true },
+    { name: "Maçã", category: "Frutas", checked: false },
+    { name: "Alface", category: "Verduras e legumes", checked: false },
     { name: "Coisa", category: "Inexistente", checked: false },
   ]);
-  assert.deepEqual(g.map((x) => x.cat), ["Hortifruti", "Mercearia", "Inexistente"]);
-  assert.deepEqual(g[0].items.map((i) => i.name), ["Alface", "Banana"]);
+  assert.deepEqual(g.map((x) => x.cat), ["Frutas", "Verduras e legumes", "Mercearia", "Inexistente"]);
+  assert.deepEqual(g[0].items.map((i) => i.name), ["Maçã", "Banana"]);
 });
 
 test("progress", () => {
@@ -104,4 +105,17 @@ test("frequentItems conta repetições entre compras", () => {
   ]);
   assert.equal(r[0].name, "Leite");
   assert.equal(r[0].count, 2);
+});
+
+import { normCategory, PRODUCTS, CATEGORY_NAMES } from "../js/catalog.js";
+test("Hortifruti antigo vira Frutas ou Verduras e legumes", () => {
+  assert.equal(normCategory("Hortifruti", "Maçã Gala"), "Frutas");
+  assert.equal(normCategory("Hortifruti", "alface crespa"), "Verduras e legumes");
+  assert.equal(normCategory("Hortifruti", "Ovos brancos"), "Frios e laticínios");
+  assert.equal(normCategory("Hortifruti", "Algo que não existe"), "Verduras e legumes");
+  assert.equal(normCategory("Mercearia", "Maçã Gala"), "Mercearia");
+  assert.ok(!CATEGORY_NAMES.includes("Hortifruti"));
+  assert.ok(PRODUCTS.every((p) => CATEGORY_NAMES.includes(p.cat)));
+  assert.equal(PRODUCTS.find((p) => p.name === "Banana-prata").cat, "Frutas");
+  assert.equal(PRODUCTS.find((p) => p.name === "Cenoura").cat, "Verduras e legumes");
 });
