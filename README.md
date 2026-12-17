@@ -9,6 +9,7 @@ HTML, CSS e JavaScript puros.
 
 ## O que o app faz
 - **Catálogo** com ~300 produtos comuns, por setor, com ícone e unidade padrão — ou digite qualquer item.
+- **Itens próprios**: em cada categoria você pode criar até 10 itens que não estão no catálogo.
 - **Quantidade ou peso**: un, kg, g, maço, dúzia, bandeja, pacote, litro. Estima "≈ 13 bananas" a partir do peso.
 - **Preço opcional** por kg/unidade → total do item, total no carrinho e estimativa da lista.
 - **Orçamento** com aviso quando a estimativa passa do limite (etiqueta amarela no rodapé).

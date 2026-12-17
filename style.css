@@ -410,3 +410,15 @@ label.lbl small { font-weight: 400; color: var(--ink-2); }
 .rx-edit .rx-qty { grid-column: 2 / -1; display: grid; grid-template-columns: 90px 1fr; gap: 8px; }
 .rx-edit .rx-qty .input { min-height: 44px; padding: 8px 10px; }
 .rx-edit .rx-qty input { text-align: center; }
+
+/* ---------- Itens próprios ---------- */
+.prod-rm {
+  position: absolute; top: 16px; right: 16px; width: 32px; height: 32px; border-radius: 50%; border: 0;
+  background: var(--surface); color: var(--ink-2); display: grid; place-items: center; box-shadow: var(--shadow); padding: 0;
+}
+.prod-rm svg { width: 16px; height: 16px; stroke-width: 2.4; }
+.prod-new {
+  border: 1.5px dashed var(--ink-3); background: transparent; color: var(--leaf-deep); font-weight: 700; font-size: .95rem;
+  display: grid; place-items: center; align-content: center; gap: 8px; text-align: center; min-height: 180px; padding: 14px;
+}
+.prod-new svg { width: 30px; height: 30px; stroke-width: 2.2; }

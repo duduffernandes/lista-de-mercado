@@ -1,12 +1,13 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from "../config.js?v=6";
-import { CATEGORIES, CATEGORY_NAMES, PRODUCTS, UNITS, categoryOf } from "./catalog.js?v=6";
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "../config.js?v=7";
+import { CATEGORIES, CATEGORY_NAMES, PRODUCTS, UNITS, categoryOf } from "./catalog.js?v=7";
 import {
   brl, fmtNum, parseNum, fmtQty, stepFor, priceLabel, lineTotal, nameKey, searchCatalog, findProduct,
   groupItems, progress, monthlySpend, lastPrices, frequentItems, unitHint, estimate, scaleQty, planRecipeAdd,
-} from "./logic.js?v=6";
-import { STARTERS } from "./recipes.js?v=6";
-import { initStore, read, write, flush, cacheGet, cacheSet, pendingCount, onQueueChange } from "./store.js?v=6";
+  checkCustomName, CUSTOM_LIMIT,
+} from "./logic.js?v=7";
+import { STARTERS } from "./recipes.js?v=7";
+import { initStore, read, write, flush, cacheGet, cacheSet, pendingCount, onQueueChange } from "./store.js?v=7";
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = (s, root = document) => root.querySelector(s);
@@ -27,6 +28,7 @@ const state = {
   signUp: false,
   offline: false,
   recipes: [], // receitas do usuário (com items)
+  customs: [], // itens próprios por categoria: { id, name, cat, unit, emoji, custom: true }
   rx: null, // estado da tela de receita: { id, servings, off: Set }
   draft: null, // receita em edição
 };
@@ -173,6 +175,20 @@ async function getItemsOf(listId) {
   const r = await read("items:" + listId, () => sb.from("items").select("*").eq("list_id", listId));
   return r.data || [];
 }
+
+async function loadCustoms() {
+  const fromRow = (r) => ({ id: r.id, name: r.name, cat: r.category, unit: r.unit, emoji: r.emoji, custom: true });
+  if (pendingCount()) {
+    state.customs = cacheGet("customs", []).map(fromRow);
+    return;
+  }
+  const r = await read("customs", () => sb.from("custom_products").select("*").order("created_at"));
+  state.customs = (r.data || []).map(fromRow);
+}
+function saveCustomsCache() {
+  cacheSet("customs", state.customs.map((c) => ({ id: c.id, name: c.name, category: c.cat, unit: c.unit, emoji: c.emoji })));
+}
+const findAnyProduct = (name) => state.customs.find((x) => x.name === name) || PRODUCTS.find((x) => x.name === name);
 
 async function loadActiveItems() {
   const l = state.lists.find((x) => x.id === activeId()) || state.lists[0];
@@ -337,15 +353,15 @@ async function route() {
   try {
     if (a !== "lista" || !b) unsubscribe();
     if (a !== "lista" && a !== "finalizar") state.list = null;
-    if (!a) { setTab("home"); current = renderHome; await Promise.all([loadLists(), loadDone()]); await loadActiveItems(); }
-    else if (a === "categorias") { setTab("none"); current = renderCats; await Promise.all([loadLists(), loadDone()]); await loadActiveItems(); }
+    if (!a) { setTab("home"); current = renderHome; await Promise.all([loadLists(), loadDone(), loadCustoms()]); await loadActiveItems(); }
+    else if (a === "categorias") { setTab("none"); current = renderCats; await Promise.all([loadLists(), loadDone(), loadCustoms()]); await loadActiveItems(); }
     else if (a === "listas") { setTab("list"); current = renderLists; await loadLists(); }
     else if (a === "lista" && !b) {
       const l = await ensureActiveList();
       if (seq === routeSeq) location.replace(`#/lista/${l.id}`);
       return;
     }
-    else if (a === "lista") { setTab("list"); await openList(b); current = renderList; }
+    else if (a === "lista") { setTab("list"); await Promise.all([openList(b), loadCustoms()]); current = renderList; }
     else if (a === "finalizar") { setTab(null); await openList(b); current = renderFinish; }
     else if (a === "historico" && b) { setTab("history"); await loadDone(); current = () => renderTrip(b); }
     else if (a === "historico") { setTab("history"); current = renderHistory; await loadDone(); }
@@ -448,7 +464,8 @@ function productCard(p, { inList } = {}) {
     : `<span class="prod-meta">Por ${unitShort(p.unit)}</span>`;
   return `
     <article class="prod">
-      <div class="prod-art">${tint(p.cat || p.category)}<span aria-hidden="true">${p.emoji || "🛒"}</span></div>
+      <div class="prod-art">${tint(p.cat || p.category)}<span aria-hidden="true">${p.emoji || categoryOf(p.cat || p.category).emoji}</span></div>
+      ${p.custom ? `<button class="prod-rm" data-act="custom-rm" data-id="${p.id}" aria-label="Remover ${esc(p.name)} dos seus itens">${icon("x")}</button>` : ""}
       ${inList ? `<span class="in-list">${icon("check")}${esc(fmtQty(inList.quantity, inList.unit))}</span>` : ""}
       <div class="prod-name">${esc(p.name)}</div>
       <div class="prod-foot">${priceHtml}
@@ -474,9 +491,9 @@ function bindSearch({ allowCustom = false, onPick = addProduct } = {}) {
   const show = () => {
     const q = input.value.trim();
     if (!q) return (box.hidden = true);
-    const res = searchCatalog(q, 7);
+    const res = searchCatalog(q, 7, state.customs);
     const exact = res.some((p) => nameKey(p.name) === nameKey(q));
-    const rows = res.map((p) => `<li><button data-act="pick" data-name="${esc(p.name)}"><span class="e">${p.emoji}</span><span class="n">${esc(p.name)}</span><span class="u">${esc(p.cat)}</span></button></li>`);
+    const rows = res.map((p) => `<li><button data-act="pick" data-name="${esc(p.name)}"><span class="e">${p.emoji || categoryOf(p.cat).emoji}</span><span class="n">${esc(p.name)}</span><span class="u">${p.custom ? "Seu item" : esc(p.cat)}</span></button></li>`);
     if (allowCustom && !exact) rows.push(`<li><button data-act="pick-custom" data-name="${esc(q)}"><span class="e">✏️</span><span class="n">Adicionar “${esc(q)}”</span></button></li>`);
     box.innerHTML = rows.join("") || `<li class="muted" style="padding:12px">Nada encontrado. Use a aba Lista para criar um item próprio.</li>`;
     box.hidden = false;
@@ -493,7 +510,7 @@ function bindSearch({ allowCustom = false, onPick = addProduct } = {}) {
     const b = e.target.closest("button");
     if (!b) return;
     const name = b.dataset.name;
-    const p = b.dataset.act === "pick" ? PRODUCTS.find((x) => x.name === name) : guessProduct(name);
+    const p = b.dataset.act === "pick" ? findAnyProduct(name) : guessProduct(name);
     input.value = "";
     box.hidden = true;
     await onPick(p);
@@ -555,6 +572,7 @@ function renderHome() {
 function renderCats() {
   const cat = CATEGORIES[state.catIdx] || CATEGORIES[0];
   const prods = PRODUCTS.filter((p) => p.cat === cat.name);
+  const mine = state.customs.filter((p) => p.cat === cat.name);
   const inList = new Map((state.activeItems || []).map((i) => [nameKey(i.name), i]));
   view.innerHTML = `
     <header class="head"><div class="head-text"><h1 class="title">Categorias</h1></div></header>
@@ -564,9 +582,17 @@ function renderCats() {
         ${CATEGORIES.map((c, i) => `<button data-act="cat" data-idx="${i}" ${i === state.catIdx ? 'aria-current="true"' : ""}><span aria-hidden="true">${c.emoji}</span><span>${esc(c.name)}</span></button>`).join("")}
       </nav>
       <section class="cats-main" aria-live="polite">
-        <div class="row between" style="margin-bottom:12px"><h2 style="margin:0;font-size:1.35rem;font-weight:800">${esc(cat.name)}</h2><span class="muted num">${prods.length} itens</span></div>
+        <div class="row between" style="margin-bottom:12px"><h2 style="margin:0;font-size:1.35rem;font-weight:800">${esc(cat.name)}</h2><span class="muted num">${prods.length + mine.length} itens</span></div>
+        <div class="row between" style="margin:4px 0 10px"><strong>Seus itens</strong><span class="muted num">${mine.length} de ${CUSTOM_LIMIT}</span></div>
+        <div class="prod-grid" style="margin-bottom:22px">
+          ${mine.map((p) => productCard(p, { inList: inList.get(nameKey(p.name)) })).join("")}
+          ${mine.length < CUSTOM_LIMIT
+            ? `<button class="prod prod-new" data-act="custom-new">${icon("plus")}<span>Adicionar item que não está aqui</span></button>`
+            : `<p class="hint" style="grid-column:1/-1;margin:0">Você chegou ao limite de ${CUSTOM_LIMIT} itens próprios nesta categoria. Toque no × de um item para liberar espaço.</p>`}
+        </div>
+        ${prods.length ? `<div class="row between" style="margin-bottom:10px"><strong>Catálogo</strong></div>` : ""}
         ${prods.length ? `<div class="prod-grid">${prods.map((p) => productCard(p, { inList: inList.get(nameKey(p.name)) })).join("")}</div>`
-          : `<div class="empty"><span class="big">${cat.emoji}</span>Digite na busca acima para adicionar qualquer item a este setor.</div>`}
+          : ""}
       </section>
     </div>`;
   bindSearch({ allowCustom: true });
@@ -1446,6 +1472,64 @@ async function saveRecipe(d) {
   location.hash = `#/receitas/${id}`;
 }
 
+// ---------- Itens próprios ----------
+function openCustomSheet(cat) {
+  const draft = { name: "", unit: "un" };
+  const draw = (msg = "") => {
+    sheet.innerHTML = `
+      <form class="sheet-in" id="custom-form" novalidate>
+        <div class="grab"></div>
+        <div class="sheet-head">
+          <div class="sheet-art">${tint(cat.name)}<span aria-hidden="true">${cat.emoji}</span></div>
+          <div><h2 id="sheet-title">Novo item em ${esc(cat.name)}</h2>
+            <p class="hint" style="margin:4px 0 0">Para o que não está no catálogo. Até ${CUSTOM_LIMIT} por categoria.</p></div>
+        </div>
+        <label class="lbl">Nome<input class="input" name="name" maxlength="60" placeholder="Ex.: Pão de fermentação natural" value="${esc(draft.name)}" autocomplete="off"></label>
+        <div class="lbl">Costuma comprar por
+          <div class="seg" role="group" aria-label="Medida">
+            ${UNITS.map((u) => `<button type="button" data-unit="${u.id}" aria-pressed="${u.id === draft.unit}">${esc(u.label)}</button>`).join("")}
+          </div>
+        </div>
+        <p class="msg err" role="status">${esc(msg)}</p>
+        <div class="sheet-actions">
+          <button type="button" class="btn ghost" data-cancel>Cancelar</button>
+          <button class="btn primary">Salvar item</button>
+        </div>
+      </form>`;
+    const f = $("#custom-form");
+    f.onclick = (e) => {
+      const b = e.target.closest("button[type=button]");
+      if (!b) return;
+      draft.name = f.name.value;
+      if (b.dataset.unit) { draft.unit = b.dataset.unit; draw(); }
+      if ("cancel" in b.dataset) sheet.close();
+    };
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      draft.name = f.name.value.trim();
+      const err = checkCustomName(draft.name, cat.name, state.customs);
+      if (err) return draw(err);
+      const name = draft.name[0].toUpperCase() + draft.name.slice(1);
+      const row = { id: uuid(), name, category: cat.name, unit: draft.unit, emoji: cat.emoji };
+      f.querySelector(".btn.primary").disabled = true;
+      try {
+        await write("custom_products", "insert", row.id, row);
+      } catch (ex) {
+        return draw(ex?.message?.includes("Limite") ? ex.message : /duplicate|unique/i.test(ex?.message) ? "Já existe um item seu com esse nome." : "Não deu para salvar. Tente de novo.");
+      }
+      const p = { id: row.id, name, cat: cat.name, unit: row.unit, emoji: row.emoji, custom: true };
+      state.customs.push(p);
+      saveCustomsCache();
+      sheet.close();
+      rerender();
+      toast(`${name} salvo em ${cat.name}`, { label: "Pôr na lista", run: () => addProduct(p, { toActive: true }).then(async () => { await loadActiveItems(); rerender(); }) });
+    };
+    f.name.focus();
+  };
+  draw();
+  sheet.showModal();
+}
+
 // ---------- Ações (delegação de eventos) ----------
 async function onAction(e) {
   const t = e.target.closest("[data-act]");
@@ -1463,7 +1547,7 @@ async function onAction(e) {
       return;
     case "add": {
       const name = t.dataset.name;
-      const p = PRODUCTS.find((x) => x.name === name) ||
+      const p = findAnyProduct(name) ||
         (() => { const f = state.frequent.find((x) => x.name === name); return f && { ...f, cat: f.category }; })();
       if (!p) return;
       if (location.hash === "#/categorias" || location.hash === "" || location.hash === "#/") {
@@ -1519,6 +1603,20 @@ async function onAction(e) {
       return;
     case "repeat":
       return repeatTrip(t.dataset.id);
+    case "custom-new":
+      return openCustomSheet(CATEGORIES[state.catIdx] || CATEGORIES[0]);
+    case "custom-rm": {
+      const c = state.customs.find((x) => x.id === t.dataset.id);
+      if (!c || !(await confirmSheet("Remover dos seus itens?", `“${c.name}” sai de ${c.cat}. Suas listas não mudam.`, "Remover"))) return;
+      try {
+        await write("custom_products", "delete", c.id);
+        state.customs = state.customs.filter((x) => x.id !== c.id);
+        saveCustomsCache();
+        toast(`${c.name} removido`);
+        rerender();
+      } catch (e) { fail(e); }
+      return;
+    }
     case "rx-serv": {
       const n = state.rx.servings + Number(t.dataset.d);
       if (n >= 1 && n <= 100) state.rx.servings = n;

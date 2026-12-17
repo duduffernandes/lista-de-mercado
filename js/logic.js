@@ -1,5 +1,5 @@
 // Funções puras (sem DOM, sem rede) — testadas em tests/logic.test.js
-import { PRODUCTS, CATEGORY_NAMES } from "./catalog.js?v=6";
+import { PRODUCTS, CATEGORY_NAMES } from "./catalog.js?v=7";
 
 const UNIT_WORDS = {
   un: ["un", "un"], kg: ["kg", "kg"], g: ["g", "g"], l: ["L", "L"],
@@ -47,11 +47,11 @@ export function nameKey(name) {
     .replace(/[^a-z0-9]+/g, " ").trim();
 }
 
-export function searchCatalog(q, limit = 8) {
+export function searchCatalog(q, limit = 8, extra = []) {
   const k = nameKey(q);
   if (!k) return [];
   const scored = [];
-  for (const p of PRODUCTS) {
+  for (const p of [...extra, ...PRODUCTS]) {
     const pk = nameKey(p.name);
     const i = pk.indexOf(k);
     if (i === -1) continue;
@@ -199,4 +199,19 @@ export function planRecipeAdd(listItems, ingredients, recipeName) {
     }
   }
   return { updates, inserts };
+}
+
+// ---------- Itens próprios por categoria ----------
+export const CUSTOM_LIMIT = 10;
+
+/** Mensagem de erro, ou null se o nome pode ser criado na categoria. */
+export function checkCustomName(name, category, customs) {
+  const clean = String(name || "").trim();
+  if (!clean) return "Digite o nome do item.";
+  if (clean.length > 60) return "Use até 60 caracteres.";
+  const k = nameKey(clean);
+  if (PRODUCTS.some((p) => nameKey(p.name) === k)) return "Esse item já existe no catálogo. Use a busca para encontrá-lo.";
+  if (customs.some((c) => nameKey(c.name) === k)) return "Já existe um item seu com esse nome.";
+  if (customs.filter((c) => c.cat === category).length >= CUSTOM_LIMIT) return `Você já tem ${CUSTOM_LIMIT} itens próprios em ${category}. Remova um para criar outro.`;
+  return null;
 }

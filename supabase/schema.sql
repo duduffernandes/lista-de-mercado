@@ -291,3 +291,37 @@ create trigger limitar_ingredientes before insert on public.recipe_items for eac
 alter table public.items add column if not exists recipe text;
 alter table public.items drop constraint if exists items_recipe_len;
 alter table public.items add constraint items_recipe_len check (recipe is null or char_length(recipe) <= 80);
+
+-- =====================================================================
+-- Itens próprios por categoria (migração itens_proprios) — até 10 por categoria
+-- =====================================================================
+create table if not exists public.custom_products (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  name text not null check (char_length(trim(name)) between 1 and 60),
+  category text not null check (char_length(category) between 1 and 40),
+  unit text not null default 'un' check (unit in ('un','kg','g','maco','dz','bandeja','l','pct')),
+  emoji text check (emoji is null or char_length(emoji) <= 16),
+  created_at timestamptz not null default now()
+);
+create unique index if not exists custom_products_user_name_uq on public.custom_products (user_id, lower(trim(name)));
+create index if not exists custom_products_user_cat_idx on public.custom_products (user_id, category);
+alter table public.custom_products enable row level security;
+revoke all on public.custom_products from anon;
+revoke truncate, trigger, references on public.custom_products from authenticated;
+drop policy if exists "custom_products_owner" on public.custom_products;
+create policy "custom_products_owner" on public.custom_products for all to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+create or replace function public.limitar_itens_proprios()
+returns trigger language plpgsql security invoker set search_path = '' as $$
+begin
+  if (select count(*) from public.custom_products
+       where user_id = new.user_id and category = new.category and id <> new.id) >= 10 then
+    raise exception 'Limite de 10 itens próprios por categoria atingido';
+  end if;
+  return new;
+end $$;
+revoke all on function public.limitar_itens_proprios() from public, anon, authenticated;
+drop trigger if exists limitar_itens_proprios on public.custom_products;
+create trigger limitar_itens_proprios before insert or update of category on public.custom_products
+  for each row execute function public.limitar_itens_proprios();
