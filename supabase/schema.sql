@@ -224,3 +224,70 @@ do $$ begin
     alter publication supabase_realtime add table public.lists;
   end if;
 end $$;
+
+-- =====================================================================
+-- Receitas (migração receitas)
+-- =====================================================================
+create table if not exists public.recipes (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 80),
+  emoji text check (emoji is null or char_length(emoji) <= 16),
+  servings integer not null default 4 check (servings between 1 and 100),
+  created_at timestamptz not null default now()
+);
+create table if not exists public.recipe_items (
+  id uuid primary key default gen_random_uuid(),
+  recipe_id uuid not null references public.recipes (id) on delete cascade,
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 120),
+  category text not null default 'Outros' check (char_length(category) between 1 and 40),
+  quantity numeric(10,3) not null default 1 check (quantity > 0 and quantity <= 100000),
+  unit text not null default 'un' check (unit in ('un','kg','g','maco','dz','bandeja','l','pct')),
+  emoji text check (emoji is null or char_length(emoji) <= 16),
+  position integer not null default 0,
+  created_at timestamptz not null default now()
+);
+create index if not exists recipes_user_idx on public.recipes (user_id);
+create index if not exists recipe_items_recipe_idx on public.recipe_items (recipe_id);
+create index if not exists recipe_items_user_idx on public.recipe_items (user_id);
+
+alter table public.recipes enable row level security;
+alter table public.recipe_items enable row level security;
+revoke all on public.recipes, public.recipe_items from anon;
+revoke truncate, trigger, references on public.recipes, public.recipe_items from authenticated;
+
+drop policy if exists "recipes_owner" on public.recipes;
+create policy "recipes_owner" on public.recipes for all to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+drop policy if exists "recipe_items_owner" on public.recipe_items;
+create policy "recipe_items_owner" on public.recipe_items for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid())
+    and exists (select 1 from public.recipes r where r.id = recipe_id and r.user_id = (select auth.uid())));
+
+create or replace function public.limitar_receitas()
+returns trigger language plpgsql security invoker set search_path = '' as $$
+begin
+  if (select count(*) from public.recipes where user_id = new.user_id) >= 300 then
+    raise exception 'Limite de 300 receitas por usuário atingido';
+  end if;
+  return new;
+end $$;
+create or replace function public.limitar_ingredientes()
+returns trigger language plpgsql security invoker set search_path = '' as $$
+begin
+  if (select count(*) from public.recipe_items where recipe_id = new.recipe_id) >= 100 then
+    raise exception 'Limite de 100 ingredientes por receita atingido';
+  end if;
+  return new;
+end $$;
+revoke all on function public.limitar_receitas(), public.limitar_ingredientes() from public, anon, authenticated;
+drop trigger if exists limitar_receitas on public.recipes;
+create trigger limitar_receitas before insert on public.recipes for each row execute function public.limitar_receitas();
+drop trigger if exists limitar_ingredientes on public.recipe_items;
+create trigger limitar_ingredientes before insert on public.recipe_items for each row execute function public.limitar_ingredientes();
+
+alter table public.items add column if not exists recipe text;
+alter table public.items drop constraint if exists items_recipe_len;
+alter table public.items add constraint items_recipe_len check (recipe is null or char_length(recipe) <= 80);
