@@ -1,5 +1,5 @@
 // Funções puras (sem DOM, sem rede) — testadas em tests/logic.test.js
-import { PRODUCTS, CATEGORY_NAMES } from "./catalog.js?v=5";
+import { PRODUCTS, CATEGORY_NAMES } from "./catalog.js?v=6";
 
 const UNIT_WORDS = {
   un: ["un", "un"], kg: ["kg", "kg"], g: ["g", "g"], l: ["L", "L"],

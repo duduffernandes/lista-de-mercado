@@ -1,12 +1,12 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from "../config.js?v=5";
-import { CATEGORIES, CATEGORY_NAMES, PRODUCTS, UNITS, SEASON, categoryOf } from "./catalog.js?v=5";
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "../config.js?v=6";
+import { CATEGORIES, CATEGORY_NAMES, PRODUCTS, UNITS, categoryOf } from "./catalog.js?v=6";
 import {
   brl, fmtNum, parseNum, fmtQty, stepFor, priceLabel, lineTotal, nameKey, searchCatalog, findProduct,
   groupItems, progress, monthlySpend, lastPrices, frequentItems, unitHint, estimate, scaleQty, planRecipeAdd,
-} from "./logic.js?v=5";
-import { STARTERS } from "./recipes.js?v=5";
-import { initStore, read, write, flush, cacheGet, cacheSet, pendingCount, onQueueChange } from "./store.js?v=5";
+} from "./logic.js?v=6";
+import { STARTERS } from "./recipes.js?v=6";
+import { initStore, read, write, flush, cacheGet, cacheSet, pendingCount, onQueueChange } from "./store.js?v=6";
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = (s, root = document) => root.querySelector(s);
@@ -510,7 +510,6 @@ function guessProduct(name) {
 function renderHome() {
   const l = state.lists.find((x) => x.id === activeId()) || state.lists[0];
   const pr = l ? progress(l.items || []) : null;
-  const season = (SEASON[new Date().getMonth()] || []).map((n) => PRODUCTS.find((p) => p.name === n)).filter(Boolean);
   const again = state.frequent.slice(0, 10);
   const name = firstName();
   view.innerHTML = `
@@ -539,7 +538,7 @@ function renderHome() {
 
     <div class="section-h"><h2>Categorias</h2><a href="#/categorias">Ver todas</a></div>
     <div class="cat-grid">
-      ${CATEGORIES.slice(0, 8).map((c, i) => `
+      ${CATEGORIES.slice(0, 9).map((c, i) => `
         <a class="cat" href="#/categorias" data-act="cat" data-idx="${i}">
           <span class="cat-ic">${tint(c.name)}<span aria-hidden="true">${c.emoji}</span></span>${esc(c.name.split(" e ")[0])}
         </a>`).join("")}
@@ -548,9 +547,6 @@ function renderHome() {
     ${again.length ? `
       <div class="section-h"><h2>Comprar de novo</h2><a href="#/historico">Histórico</a></div>
       <div class="rail">${again.map((p) => productCard({ ...p, cat: p.category, emoji: p.emoji || findProduct(p.name)?.emoji, unit: p.unit })).join("")}</div>` : ""}
-
-    <div class="section-h"><h2>Da estação</h2></div>
-    <div class="rail">${season.map((p) => productCard(p)).join("")}</div>
   `;
   bindSearch({ allowCustom: true });
 }
