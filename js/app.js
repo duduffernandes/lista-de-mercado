@@ -1,12 +1,12 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from "../config.js";
-import { CATEGORIES, CATEGORY_NAMES, PRODUCTS, UNITS, SEASON, categoryOf } from "./catalog.js";
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "../config.js?v=5";
+import { CATEGORIES, CATEGORY_NAMES, PRODUCTS, UNITS, SEASON, categoryOf } from "./catalog.js?v=5";
 import {
   brl, fmtNum, parseNum, fmtQty, stepFor, priceLabel, lineTotal, nameKey, searchCatalog, findProduct,
   groupItems, progress, monthlySpend, lastPrices, frequentItems, unitHint, estimate, scaleQty, planRecipeAdd,
-} from "./logic.js";
-import { STARTERS } from "./recipes.js";
-import { initStore, read, write, flush, cacheGet, cacheSet, pendingCount, onQueueChange } from "./store.js";
+} from "./logic.js?v=5";
+import { STARTERS } from "./recipes.js?v=5";
+import { initStore, read, write, flush, cacheGet, cacheSet, pendingCount, onQueueChange } from "./store.js?v=5";
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = (s, root = document) => root.querySelector(s);

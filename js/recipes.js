@@ -1,6 +1,6 @@
 // Receitas prontas (só leitura). O usuário pode usar direto ou copiar para editar.
 // Ingredientes usam nomes do catálogo (js/catalog.js); setor e emoji vêm de lá.
-import { PRODUCTS } from "./catalog.js";
+import { PRODUCTS } from "./catalog.js?v=5";
 
 const R = (id, name, emoji, servings, items) => ({
   id: "pronta-" + id, starter: true, name, emoji, servings,

@@ -43,6 +43,8 @@ Supabase → **Authentication → URL Configuration**: em **Site URL** e **Redir
 python3 -m http.server 8000   # abre em http://localhost:8000
 npm test                      # testes da lógica e da fila offline (Node 20+)
 ```
+**Ao publicar mudanças**, aumente o número de versão (`?v=`) em `index.html`, nos `import` de `js/*.js` e em
+`VERSION` no `sw.js` — assim o celular nunca mistura arquivos novos com antigos. O `npm test` avisa se esquecer algum.
 
 | Arquivo | O que é |
 |---|---|

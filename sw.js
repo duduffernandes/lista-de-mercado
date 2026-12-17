@@ -1,14 +1,17 @@
 // Guarda os arquivos do app (e as bibliotecas/fontes) para abrir rápido e funcionar sem internet.
 // Os dados vêm do Supabase; sem rede, o app usa a cópia salva no aparelho.
-const CACHE = "feira-v4";
+// Ao publicar mudanças, aumente VERSION aqui, no index.html e nos imports (npm test confere).
+const VERSION = "5";
+const CACHE = "feira-v" + VERSION;
+const v = (f) => `${f}?v=${VERSION}`;
 const ASSETS = [
-  "./", "index.html", "style.css", "config.js", "js/app.js", "js/catalog.js", "js/logic.js", "js/store.js", "js/recipes.js",
-  "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png",
+  "./", "index.html", v("style.css"), v("config.js"), v("js/app.js"), v("js/catalog.js"), v("js/logic.js"),
+  v("js/store.js"), v("js/recipes.js"), "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png",
 ];
 const CDN = ["https://cdn.jsdelivr.net", "https://fonts.googleapis.com", "https://fonts.gstatic.com"];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {
@@ -36,9 +39,9 @@ self.addEventListener("fetch", (e) => {
     );
     return;
   }
-  // arquivos do app: rede primeiro (para receber atualizações), cache se estiver offline
+  // arquivos do app: rede primeiro, sempre conferindo com o servidor (no-cache), cache se estiver offline
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request, { cache: "no-cache" })
       .then((res) => {
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(e.request, copy));
