@@ -1,7 +1,7 @@
 // Guarda os arquivos do app (e as bibliotecas/fontes) para abrir rápido e funcionar sem internet.
 // Os dados vêm do Supabase; sem rede, o app usa a cópia salva no aparelho.
 // Ao publicar mudanças, aumente VERSION aqui, no index.html e nos imports (npm test confere).
-const VERSION = "8";
+const VERSION = "9";
 const CACHE = "feira-v" + VERSION;
 const v = (f) => `${f}?v=${VERSION}`;
 const ASSETS = [

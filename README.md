@@ -20,6 +20,7 @@ HTML, CSS e JavaScript puros.
 - **Comprar de novo** (itens mais frequentes) e **frutas/legumes da estação**.
 - **Compartilhar** a lista com outra conta (família) — atualiza em tempo real.
 - **Sem internet no mercado**: a lista continua funcionando e as marcações são enviadas quando o sinal volta.
+- **Senha**: mudar no Perfil (pede a atual) e "Esqueci minha senha" na entrada (link por e-mail).
 - Modo escuro automático.
 
 ## Configuração

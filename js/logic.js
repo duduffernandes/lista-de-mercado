@@ -1,5 +1,5 @@
 // Funções puras (sem DOM, sem rede) — testadas em tests/logic.test.js
-import { PRODUCTS, CATEGORY_NAMES } from "./catalog.js?v=8";
+import { PRODUCTS, CATEGORY_NAMES } from "./catalog.js?v=9";
 
 const UNIT_WORDS = {
   un: ["un", "un"], kg: ["kg", "kg"], g: ["g", "g"], l: ["L", "L"],
@@ -213,5 +213,16 @@ export function checkCustomName(name, category, customs) {
   if (PRODUCTS.some((p) => nameKey(p.name) === k)) return "Esse item já existe no catálogo. Use a busca para encontrá-lo.";
   if (customs.some((c) => nameKey(c.name) === k)) return "Já existe um item seu com esse nome.";
   if (customs.filter((c) => c.cat === category).length >= CUSTOM_LIMIT) return `Você já tem ${CUSTOM_LIMIT} itens próprios em ${category}. Remova um para criar outro.`;
+  return null;
+}
+
+// ---------- Senha ----------
+/** Mensagem de erro, ou null se a nova senha pode ser usada. */
+export function checkNewPassword({ current = "", next = "", confirm = "", needCurrent = false }) {
+  if (needCurrent && !current) return "Digite sua senha atual.";
+  if (next.length < 6) return "A nova senha precisa de pelo menos 6 caracteres.";
+  if (next.length > 72) return "Use no máximo 72 caracteres.";
+  if (next !== confirm) return "As duas senhas novas não são iguais.";
+  if (current && next === current) return "A nova senha precisa ser diferente da atual.";
   return null;
 }

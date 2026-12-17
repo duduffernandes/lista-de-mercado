@@ -1,13 +1,13 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from "../config.js?v=8";
-import { CATEGORIES, CATEGORY_NAMES, PRODUCTS, UNITS, categoryOf, normCategory } from "./catalog.js?v=8";
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "../config.js?v=9";
+import { CATEGORIES, CATEGORY_NAMES, PRODUCTS, UNITS, categoryOf, normCategory } from "./catalog.js?v=9";
 import {
   brl, fmtNum, parseNum, fmtQty, stepFor, priceLabel, lineTotal, nameKey, searchCatalog, findProduct,
   groupItems, progress, monthlySpend, lastPrices, frequentItems, unitHint, estimate, scaleQty, planRecipeAdd,
-  checkCustomName, CUSTOM_LIMIT,
-} from "./logic.js?v=8";
-import { STARTERS } from "./recipes.js?v=8";
-import { initStore, read, write, flush, cacheGet, cacheSet, pendingCount, onQueueChange } from "./store.js?v=8";
+  checkCustomName, CUSTOM_LIMIT, checkNewPassword,
+} from "./logic.js?v=9";
+import { STARTERS } from "./recipes.js?v=9";
+import { initStore, read, write, flush, cacheGet, cacheSet, pendingCount, onQueueChange } from "./store.js?v=9";
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = (s, root = document) => root.querySelector(s);
@@ -387,6 +387,10 @@ async function route() {
   updateOfflineBar();
   current();
   view.focus({ preventScroll: true });
+  if (state.recovery) {
+    state.recovery = false;
+    openPasswordSheet({ recovery: true });
+  }
 }
 addEventListener("hashchange", () => { scrollTo(0, 0); route(); });
 
@@ -425,6 +429,7 @@ function renderAuth() {
         <button class="btn primary block" type="submit">${up ? "Criar conta" : "Entrar"}</button>
         <p id="auth-msg" class="msg" role="status"></p>
       </form>
+      ${up ? "" : `<p style="text-align:center;margin:-8px 0 0"><button class="link-btn" data-act="forgot">Esqueci minha senha</button></p>`}
       <p class="muted" style="text-align:center">${up ? "Já tem conta?" : "Primeira vez aqui?"}
         <button class="link-btn" data-act="auth-switch">${up ? "Entrar" : "Criar conta"}</button></p>
     </section>`;
@@ -1194,6 +1199,11 @@ function renderProfile() {
       <p class="muted" style="margin:0"><strong>iPhone (Safari):</strong> Compartilhar → Adicionar à Tela de Início.</p>
       <p class="muted" style="margin:10px 0 0">Depois de aberto uma vez, a lista funciona mesmo sem sinal no mercado.</p>
     </div>
+    <div class="panel" style="margin-top:12px">
+      <h2 style="margin:0 0 8px;font-size:1.15rem">Senha</h2>
+      <p class="muted" style="margin:0 0 12px">Troque a senha que você usa para entrar no app.</p>
+      <button class="btn ghost block" data-act="change-password">Mudar senha</button>
+    </div>
     <button class="btn danger block" data-act="logout" style="margin-top:12px">Sair da conta</button>
   `;
   $("#name-form").onsubmit = async (e) => {
@@ -1479,6 +1489,110 @@ async function saveRecipe(d) {
   location.hash = `#/receitas/${id}`;
 }
 
+// ---------- Senha ----------
+const authMsg = (err) =>
+  /different from the old/i.test(err?.message) ? "A nova senha precisa ser diferente da atual." :
+  /weak|pwned|leaked|characters/i.test(err?.message) ? "Essa senha é fraca ou já vazou na internet. Escolha outra." :
+  /rate limit|seconds/i.test(err?.message) ? "Muitas tentativas. Espere alguns minutos e tente de novo." :
+  /fetch|network/i.test(err?.message) ? "Sem internet. Conecte-se e tente de novo." :
+  "Não deu para concluir. Tente de novo.";
+
+function openPasswordSheet({ recovery }) {
+  if (!state.user) return;
+  const draw = (msg = "") => {
+    sheet.innerHTML = `
+      <form class="sheet-in" id="pw-form" novalidate>
+        <div class="grab"></div>
+        <h2 id="sheet-title">${recovery ? "Crie uma nova senha" : "Mudar senha"}</h2>
+        ${recovery ? `<p class="muted" style="margin:0">Você entrou pelo link do e-mail. Escolha a nova senha para ${esc(state.user.email)}.</p>` : ""}
+        <input type="email" name="username" value="${esc(state.user.email)}" autocomplete="username" hidden>
+        ${recovery ? "" : `<label class="lbl">Senha atual<input class="input" type="password" name="current" autocomplete="current-password"></label>`}
+        <label class="lbl">Nova senha <small>Pelo menos 6 caracteres.</small><input class="input" type="password" name="next" autocomplete="new-password"></label>
+        <label class="lbl">Repita a nova senha<input class="input" type="password" name="confirm" autocomplete="new-password"></label>
+        <label class="row" style="gap:8px;font-size:.95rem"><input type="checkbox" name="show" style="width:20px;height:20px;accent-color:var(--leaf)"> Mostrar senhas</label>
+        <p class="msg err" role="status">${esc(msg)}</p>
+        <div class="sheet-actions">
+          <button type="button" class="btn ghost" data-cancel>Cancelar</button>
+          <button class="btn primary">Salvar nova senha</button>
+        </div>
+      </form>`;
+    const f = $("#pw-form");
+    f.show.onchange = () => f.querySelectorAll("input[type=password], input[data-pw]").forEach((i) => {
+      i.dataset.pw = "1";
+      i.type = f.show.checked ? "text" : "password";
+    });
+    f.querySelector("[data-cancel]").onclick = () => sheet.close();
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const current = f.current?.value || "";
+      const next = f.next.value, confirm = f.confirm.value;
+      const err = checkNewPassword({ current, next, confirm, needCurrent: !recovery });
+      const out = f.querySelector(".msg");
+      if (err) return (out.textContent = err);
+      const btn = f.querySelector(".btn.primary");
+      btn.disabled = true;
+      out.textContent = "";
+      try {
+        if (!recovery) {
+          // confirma a senha atual antes de trocar
+          const { error } = await sb.auth.signInWithPassword({ email: state.user.email, password: current });
+          if (error) {
+            out.textContent = /invalid/i.test(error.message) ? "Senha atual incorreta." : authMsg(error);
+            btn.disabled = false;
+            f.current.focus();
+            return;
+          }
+        }
+        const { error } = await sb.auth.updateUser({ password: next });
+        if (error) throw error;
+        sheet.close();
+        toast("Senha alterada");
+      } catch (ex) {
+        out.textContent = authMsg(ex);
+        btn.disabled = false;
+      }
+    };
+    (f.current || f.next).focus();
+  };
+  draw();
+  sheet.showModal();
+}
+
+function openForgotSheet() {
+  const typed = $("#auth-form input[name=email]")?.value.trim() || "";
+  sheet.innerHTML = `
+    <form class="sheet-in" id="forgot-form" novalidate>
+      <div class="grab"></div>
+      <h2 id="sheet-title">Esqueci minha senha</h2>
+      <p class="muted" style="margin:0">Enviamos um link para o seu e-mail. Abra o link neste aparelho para criar uma senha nova.</p>
+      <label class="lbl">E-mail<input class="input" type="email" name="email" inputmode="email" autocomplete="email" value="${esc(typed)}"></label>
+      <p class="msg" role="status"></p>
+      <div class="sheet-actions">
+        <button type="button" class="btn ghost" data-cancel>Fechar</button>
+        <button class="btn primary">Enviar link</button>
+      </div>
+    </form>`;
+  const f = $("#forgot-form");
+  f.querySelector("[data-cancel]").onclick = () => sheet.close();
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const out = f.querySelector(".msg");
+    const email = f.email.value.trim();
+    out.className = "msg err";
+    if (!/^\S+@\S+\.\S+$/.test(email)) return (out.textContent = "Digite um e-mail válido.");
+    const btn = f.querySelector(".btn.primary");
+    btn.disabled = true;
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+    btn.disabled = false;
+    if (error && !/not found/i.test(error.message)) return (out.textContent = authMsg(error));
+    out.className = "msg";
+    out.textContent = `Pronto. Se houver conta com ${email}, o link chega em alguns minutos. Confira também o spam.`;
+    btn.textContent = "Enviar de novo";
+  };
+  sheet.showModal();
+  f.email.focus();
+}
+
 // ---------- Itens próprios ----------
 function openCustomSheet(cat) {
   const draft = { name: "", unit: "un" };
@@ -1669,6 +1783,10 @@ async function onAction(e) {
       location.hash = "#/historico";
       return;
     }
+    case "change-password":
+      return openPasswordSheet({ recovery: false });
+    case "forgot":
+      return openForgotSheet();
     case "logout":
       unsubscribe();
       await sb.auth.signOut();
@@ -1678,7 +1796,12 @@ async function onAction(e) {
 view.addEventListener("click", onAction);
 
 // ---------- Início da sessão ----------
-sb.auth.onAuthStateChange((_event, session) => {
+sb.auth.onAuthStateChange((event, session) => {
+  // abriu o link "redefinir senha" do e-mail: pede a nova senha
+  if (event === "PASSWORD_RECOVERY") {
+    state.recovery = true;
+    setTimeout(route, 0);
+  }
   const prev = state.user?.id;
   state.user = session?.user ?? null;
   if (state.user && prev !== state.user.id) {
