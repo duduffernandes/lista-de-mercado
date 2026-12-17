@@ -80,3 +80,147 @@ drop trigger if exists limitar_listas on public.lists;
 create trigger limitar_listas before insert on public.lists for each row execute function public.limitar_listas();
 drop trigger if exists limitar_itens on public.items;
 create trigger limitar_itens before insert on public.items for each row execute function public.limitar_itens();
+
+-- =====================================================================
+-- v2 "Feira" (migrações feira_v2, feira_v2_items_policies,
+-- feira_v2_private_helper, feira_v2_list_people_fix) — estado final
+-- =====================================================================
+
+-- Itens: unidade, observação, emoji
+alter table public.items add column if not exists unit text not null default 'un';
+alter table public.items add column if not exists note text;
+alter table public.items add column if not exists emoji text;
+alter table public.items drop constraint if exists items_unit_chk;
+alter table public.items add constraint items_unit_chk check (unit in ('un','kg','g','maco','dz','bandeja','l','pct'));
+alter table public.items drop constraint if exists items_note_len;
+alter table public.items add constraint items_note_len check (note is null or char_length(note) <= 200);
+alter table public.items drop constraint if exists items_emoji_len;
+alter table public.items add constraint items_emoji_len check (emoji is null or char_length(emoji) <= 16);
+
+-- Listas: local, orçamento, status e fechamento (histórico)
+alter table public.lists add column if not exists place_type text;
+alter table public.lists add column if not exists place_name text;
+alter table public.lists add column if not exists budget numeric(10,2);
+alter table public.lists add column if not exists status text not null default 'open';
+alter table public.lists add column if not exists finished_at timestamptz;
+alter table public.lists add column if not exists paid_total numeric(10,2);
+alter table public.lists drop constraint if exists lists_place_type_chk;
+alter table public.lists add constraint lists_place_type_chk check (place_type is null or place_type in ('supermercado','hortifruti','feira','outro'));
+alter table public.lists drop constraint if exists lists_place_name_len;
+alter table public.lists add constraint lists_place_name_len check (place_name is null or char_length(place_name) <= 80);
+alter table public.lists drop constraint if exists lists_status_chk;
+alter table public.lists add constraint lists_status_chk check (status in ('open','done'));
+alter table public.lists drop constraint if exists lists_money_chk;
+alter table public.lists add constraint lists_money_chk check ((budget is null or budget between 0 and 1000000) and (paid_total is null or paid_total between 0 and 1000000));
+
+-- Compartilhamento
+create table if not exists public.list_members (
+  list_id uuid not null references public.lists (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (list_id, user_id)
+);
+create index if not exists list_members_user_idx on public.list_members (user_id);
+alter table public.list_members enable row level security;
+revoke all on public.list_members from anon;
+revoke insert, update, truncate, trigger, references on public.list_members from authenticated;
+
+create schema if not exists private;
+revoke all on schema private from public, anon;
+grant usage on schema private to authenticated;
+
+create or replace function private.has_list_access(p_list uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.lists l where l.id = p_list and l.user_id = (select auth.uid()))
+      or exists (select 1 from public.list_members m where m.list_id = p_list and m.user_id = (select auth.uid()));
+$$;
+revoke all on function private.has_list_access(uuid) from public, anon;
+grant execute on function private.has_list_access(uuid) to authenticated;
+
+drop policy if exists "members_select" on public.list_members;
+create policy "members_select" on public.list_members for select to authenticated
+  using (user_id = (select auth.uid()) or private.has_list_access(list_id));
+drop policy if exists "members_delete" on public.list_members;
+create policy "members_delete" on public.list_members for delete to authenticated
+  using (user_id = (select auth.uid())
+         or exists (select 1 from public.lists l where l.id = list_id and l.user_id = (select auth.uid())));
+
+drop policy if exists "lists_owner" on public.lists;
+drop policy if exists "lists_select" on public.lists;
+drop policy if exists "lists_insert" on public.lists;
+drop policy if exists "lists_update" on public.lists;
+drop policy if exists "lists_delete" on public.lists;
+create policy "lists_select" on public.lists for select to authenticated using (private.has_list_access(id));
+create policy "lists_insert" on public.lists for insert to authenticated with check (user_id = (select auth.uid()));
+create policy "lists_update" on public.lists for update to authenticated using (private.has_list_access(id)) with check (private.has_list_access(id));
+create policy "lists_delete" on public.lists for delete to authenticated using (user_id = (select auth.uid()));
+
+drop policy if exists "items_owner" on public.items;
+drop policy if exists "items_select" on public.items;
+drop policy if exists "items_insert" on public.items;
+drop policy if exists "items_update" on public.items;
+drop policy if exists "items_delete" on public.items;
+create policy "items_select" on public.items for select to authenticated using (private.has_list_access(list_id));
+create policy "items_insert" on public.items for insert to authenticated
+  with check (user_id = (select auth.uid()) and private.has_list_access(list_id));
+create policy "items_update" on public.items for update to authenticated
+  using (private.has_list_access(list_id)) with check (private.has_list_access(list_id));
+create policy "items_delete" on public.items for delete to authenticated using (private.has_list_access(list_id));
+
+-- Dono da lista / autor do item não mudam numa edição
+create or replace function public.lists_keep_owner()
+returns trigger language plpgsql security invoker set search_path = '' as $$
+begin new.user_id := old.user_id; return new; end $$;
+create or replace function public.items_keep_owner()
+returns trigger language plpgsql security invoker set search_path = '' as $$
+begin new.user_id := old.user_id; new.list_id := old.list_id; return new; end $$;
+revoke all on function public.lists_keep_owner(), public.items_keep_owner() from public, anon, authenticated;
+drop trigger if exists lists_keep_owner on public.lists;
+create trigger lists_keep_owner before update on public.lists for each row execute function public.lists_keep_owner();
+drop trigger if exists items_keep_owner on public.items;
+create trigger items_keep_owner before update on public.items for each row execute function public.items_keep_owner();
+
+-- Convidar por e-mail (só o dono) -> 'ok' | 'not_found' | 'self'
+create or replace function public.share_list(p_list uuid, p_email text)
+returns text language plpgsql security definer set search_path = '' as $$
+declare v_user uuid;
+begin
+  if not exists (select 1 from public.lists where id = p_list and user_id = auth.uid()) then
+    raise exception 'Só o dono pode compartilhar esta lista';
+  end if;
+  select id into v_user from auth.users where lower(email) = lower(trim(p_email)) limit 1;
+  if v_user is null then return 'not_found'; end if;
+  if v_user = auth.uid() then return 'self'; end if;
+  if (select count(*) from public.list_members where list_id = p_list) >= 20 then
+    raise exception 'Limite de 20 pessoas por lista';
+  end if;
+  insert into public.list_members (list_id, user_id) values (p_list, v_user) on conflict do nothing;
+  return 'ok';
+end $$;
+
+create or replace function public.list_people(p_list uuid)
+returns table (user_id uuid, email text, is_owner boolean) language sql stable security definer set search_path = '' as $$
+  select u.id, u.email::text, true from public.lists l join auth.users u on u.id = l.user_id
+   where l.id = p_list and private.has_list_access(p_list)
+  union all
+  select u.id, u.email::text, false from public.list_members m join auth.users u on u.id = m.user_id
+   where m.list_id = p_list and private.has_list_access(p_list);
+$$;
+
+create or replace function public.leave_list(p_list uuid)
+returns void language sql security invoker set search_path = '' as $$
+  delete from public.list_members where list_id = p_list and user_id = (select auth.uid());
+$$;
+
+revoke all on function public.share_list(uuid, text), public.list_people(uuid), public.leave_list(uuid) from public, anon;
+grant execute on function public.share_list(uuid, text), public.list_people(uuid), public.leave_list(uuid) to authenticated;
+
+-- Tempo real (listas compartilhadas)
+do $$ begin
+  if not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and tablename='items') then
+    alter publication supabase_realtime add table public.items;
+  end if;
+  if not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and tablename='lists') then
+    alter publication supabase_realtime add table public.lists;
+  end if;
+end $$;
