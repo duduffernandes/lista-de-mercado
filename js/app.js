@@ -1,13 +1,13 @@
-import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/+esm";
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from "../config.js?v=11";
-import { CATEGORIES, CATEGORY_NAMES, PRODUCTS, UNITS, categoryOf, normCategory } from "./catalog.js?v=11";
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "../config.js?v=12";
+import { CATEGORIES, CATEGORY_NAMES, PRODUCTS, UNITS, categoryOf, normCategory } from "./catalog.js?v=12";
 import {
   brl, fmtNum, parseNum, fmtQty, stepFor, priceLabel, lineTotal, nameKey, searchCatalog, findProduct,
   groupItems, progress, monthlySpend, lastPrices, frequentItems, unitHint, estimate, scaleQty, planRecipeAdd,
   checkCustomName, CUSTOM_LIMIT, checkNewPassword,
-} from "./logic.js?v=11";
-import { STARTERS } from "./recipes.js?v=11";
-import { initStore, read, write, flush, cacheGet, cacheSet, pendingCount, onQueueChange } from "./store.js?v=11";
+} from "./logic.js?v=12";
+import { STARTERS } from "./recipes.js?v=12";
+import { initStore, read, write, flush, cacheGet, cacheSet, pendingCount, onQueueChange } from "./store.js?v=12";
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { db: { schema: "feira" } });
 const $ = (s, root = document) => root.querySelector(s);
