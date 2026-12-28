@@ -1,15 +1,15 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from "../config.js?v=9";
-import { CATEGORIES, CATEGORY_NAMES, PRODUCTS, UNITS, categoryOf, normCategory } from "./catalog.js?v=9";
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "../config.js?v=10";
+import { CATEGORIES, CATEGORY_NAMES, PRODUCTS, UNITS, categoryOf, normCategory } from "./catalog.js?v=10";
 import {
   brl, fmtNum, parseNum, fmtQty, stepFor, priceLabel, lineTotal, nameKey, searchCatalog, findProduct,
   groupItems, progress, monthlySpend, lastPrices, frequentItems, unitHint, estimate, scaleQty, planRecipeAdd,
   checkCustomName, CUSTOM_LIMIT, checkNewPassword,
-} from "./logic.js?v=9";
-import { STARTERS } from "./recipes.js?v=9";
-import { initStore, read, write, flush, cacheGet, cacheSet, pendingCount, onQueueChange } from "./store.js?v=9";
+} from "./logic.js?v=10";
+import { STARTERS } from "./recipes.js?v=10";
+import { initStore, read, write, flush, cacheGet, cacheSet, pendingCount, onQueueChange } from "./store.js?v=10";
 
-const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { db: { schema: "feira" } });
 const $ = (s, root = document) => root.querySelector(s);
 const view = $("#view");
 const sheet = $("#sheet");
@@ -305,7 +305,7 @@ function subscribe(listId) {
   if (channel?.topic === "realtime:list-" + listId) return;
   if (channel) sb.removeChannel(channel);
   channel = sb.channel("list-" + listId)
-    .on("postgres_changes", { event: "*", schema: "public", table: "items", filter: `list_id=eq.${listId}` }, () => {
+    .on("postgres_changes", { event: "*", schema: "feira", table: "items", filter: `list_id=eq.${listId}` }, () => {
       clearTimeout(rtTimer);
       rtTimer = setTimeout(async () => {
         if (pendingCount() || sheet.open || state.list?.id !== listId) return;
@@ -430,8 +430,7 @@ function renderAuth() {
         <p id="auth-msg" class="msg" role="status"></p>
       </form>
       ${up ? "" : `<p style="text-align:center;margin:-8px 0 0"><button class="link-btn" data-act="forgot">Esqueci minha senha</button></p>`}
-      <p class="muted" style="text-align:center">${up ? "Já tem conta?" : "Primeira vez aqui?"}
-        <button class="link-btn" data-act="auth-switch">${up ? "Entrar" : "Criar conta"}</button></p>
+      <p class="muted" style="text-align:center">Contas novas são criadas pelo administrador.</p>
     </section>`;
   $("#auth-form").onsubmit = async (e) => {
     e.preventDefault();
