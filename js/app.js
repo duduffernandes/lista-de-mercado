@@ -1,13 +1,13 @@
-import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from "../config.js?v=10";
-import { CATEGORIES, CATEGORY_NAMES, PRODUCTS, UNITS, categoryOf, normCategory } from "./catalog.js?v=10";
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/+esm";
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "../config.js?v=11";
+import { CATEGORIES, CATEGORY_NAMES, PRODUCTS, UNITS, categoryOf, normCategory } from "./catalog.js?v=11";
 import {
   brl, fmtNum, parseNum, fmtQty, stepFor, priceLabel, lineTotal, nameKey, searchCatalog, findProduct,
   groupItems, progress, monthlySpend, lastPrices, frequentItems, unitHint, estimate, scaleQty, planRecipeAdd,
   checkCustomName, CUSTOM_LIMIT, checkNewPassword,
-} from "./logic.js?v=10";
-import { STARTERS } from "./recipes.js?v=10";
-import { initStore, read, write, flush, cacheGet, cacheSet, pendingCount, onQueueChange } from "./store.js?v=10";
+} from "./logic.js?v=11";
+import { STARTERS } from "./recipes.js?v=11";
+import { initStore, read, write, flush, cacheGet, cacheSet, pendingCount, onQueueChange } from "./store.js?v=11";
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { db: { schema: "feira" } });
 const $ = (s, root = document) => root.querySelector(s);
@@ -475,7 +475,7 @@ function productCard(p, { inList } = {}) {
     : `<span class="prod-meta">Por ${unitShort(p.unit)}</span>`;
   return `
     <article class="prod">
-      <div class="prod-art">${tint(p.cat || p.category)}<span aria-hidden="true">${p.emoji || categoryOf(p.cat || p.category).emoji}</span></div>
+      <div class="prod-art">${tint(p.cat || p.category)}<span aria-hidden="true">${esc(p.emoji || categoryOf(p.cat || p.category).emoji)}</span></div>
       ${p.custom ? `<button class="prod-rm" data-act="custom-rm" data-id="${p.id}" aria-label="Remover ${esc(p.name)} dos seus itens">${icon("x")}</button>` : ""}
       ${inList ? `<span class="in-list">${icon("check")}${esc(fmtQty(inList.quantity, inList.unit))}</span>` : ""}
       <div class="prod-name">${esc(p.name)}</div>
@@ -504,7 +504,7 @@ function bindSearch({ allowCustom = false, onPick = addProduct } = {}) {
     if (!q) return (box.hidden = true);
     const res = searchCatalog(q, 7, state.customs);
     const exact = res.some((p) => nameKey(p.name) === nameKey(q));
-    const rows = res.map((p) => `<li><button data-act="pick" data-name="${esc(p.name)}"><span class="e">${p.emoji || categoryOf(p.cat).emoji}</span><span class="n">${esc(p.name)}</span><span class="u">${p.custom ? "Seu item" : esc(p.cat)}</span></button></li>`);
+    const rows = res.map((p) => `<li><button data-act="pick" data-name="${esc(p.name)}"><span class="e">${esc(p.emoji || categoryOf(p.cat).emoji)}</span><span class="n">${esc(p.name)}</span><span class="u">${p.custom ? "Seu item" : esc(p.cat)}</span></button></li>`);
     if (allowCustom && !exact) rows.push(`<li><button data-act="pick-custom" data-name="${esc(q)}"><span class="e">✏️</span><span class="n">Adicionar “${esc(q)}”</span></button></li>`);
     box.innerHTML = rows.join("") || `<li class="muted" style="padding:12px">Nada encontrado. Use a aba Lista para criar um item próprio.</li>`;
     box.hidden = false;
@@ -651,7 +651,7 @@ function itemRow(i) {
   return `
     <li class="item ${i.checked ? "done" : ""}" data-id="${i.id}">
       <button class="tick" data-act="tick" role="checkbox" aria-checked="${i.checked}" aria-label="${esc(i.name)}">${icon("check")}</button>
-      <span class="item-emoji" aria-hidden="true">${i.emoji || categoryOf(i.category).emoji}</span>
+      <span class="item-emoji" aria-hidden="true">${esc(i.emoji || categoryOf(i.category).emoji)}</span>
       <button class="item-body" data-act="edit" aria-label="Editar ${esc(i.name)}">
         <span class="item-name">${esc(i.name)}</span>
         ${sub.length ? `<span class="item-sub">${sub.join(" · ")}</span>` : ""}
@@ -734,7 +734,7 @@ function openItemSheet(item) {
       <form class="sheet-in" method="dialog" id="item-form">
         <div class="grab"></div>
         <div class="sheet-head">
-          <div class="sheet-art">${tint(draft.category)}<span aria-hidden="true">${draft.emoji || categoryOf(draft.category).emoji}</span></div>
+          <div class="sheet-art">${tint(draft.category)}<span aria-hidden="true">${esc(draft.emoji || categoryOf(draft.category).emoji)}</span></div>
           <div style="flex:1;min-width:0">
             <h2 id="sheet-title">${esc(draft.name)}</h2>
             <select class="input" name="category" aria-label="Setor" style="margin-top:6px;min-height:40px;padding:6px 10px">
@@ -1147,7 +1147,7 @@ function renderTrip(id) {
       <div class="group-h"><strong>${esc(g.cat)}</strong><span class="num">${g.items.length}</span></div>
       <ul class="items">${g.items.map((i) => `
         <li class="item ${i.checked ? "" : "done"}">
-          <span class="item-emoji" aria-hidden="true">${i.emoji || categoryOf(i.category).emoji}</span>
+          <span class="item-emoji" aria-hidden="true">${esc(i.emoji || categoryOf(i.category).emoji)}</span>
           <span class="item-body"><span class="item-name">${esc(i.name)}</span>
             <span class="item-sub num">${esc(fmtQty(i.quantity, i.unit))}${i.unit_price != null ? ` · ${brl.format(i.unit_price)}${priceLabel(i.unit)}` : ""}${i.checked ? "" : " · não comprado"}</span></span>
           <strong class="num">${i.unit_price != null && i.checked ? brl.format(lineTotal(i)) : ""}</strong>
@@ -1240,7 +1240,7 @@ const findRecipe = (id) => state.recipes.find((r) => r.id === id) || STARTERS.fi
 
 function recipeCard(r) {
   return `<a class="trip" href="#/receitas/${r.id}">
-    <span class="trip-ic" aria-hidden="true">${r.emoji || "🍲"}</span>
+    <span class="trip-ic" aria-hidden="true">${esc(r.emoji || "🍲")}</span>
     <span class="trip-body"><strong>${esc(r.name)}</strong><span>${r.items.length} ingredientes · rende ${r.servings} ${r.servings > 1 ? "porções" : "porção"}</span></span>
     ${icon("chev")}
   </a>`;
@@ -1277,7 +1277,7 @@ function renderRecipe(id) {
     <header class="head">
       <a class="round" href="#/receitas" aria-label="Voltar">${icon("back")}</a>
       <div class="head-text"><h1 class="title sm">${esc(r.name)}</h1><p class="sub">${r.starter ? "Sugestão do app" : "Sua receita"} · rende ${r.servings} ${r.servings > 1 ? "porções" : "porção"}</p></div>
-      <span class="sheet-art" aria-hidden="true" style="width:56px;height:56px;font-size:1.9rem"><i class="tint" style="background:#FBEBD6"></i><span>${r.emoji || "🍲"}</span></span>
+      <span class="sheet-art" aria-hidden="true" style="width:56px;height:56px;font-size:1.9rem"><i class="tint" style="background:#FBEBD6"></i><span>${esc(r.emoji || "🍲")}</span></span>
     </header>
 
     <div class="panel row between">
@@ -1297,7 +1297,7 @@ function renderRecipe(id) {
         const on = !rx.off.has(i);
         return `<li class="item rx-ing ${on ? "on" : "off"}" data-i="${i}">
           <button class="tick" data-act="rx-toggle" role="checkbox" aria-checked="${on}" aria-label="Levar ${esc(it.name)}">${icon("check")}</button>
-          <span class="item-emoji" aria-hidden="true">${it.emoji || categoryOf(it.category).emoji}</span>
+          <span class="item-emoji" aria-hidden="true">${esc(it.emoji || categoryOf(it.category).emoji)}</span>
           <span class="item-body"><span class="item-name">${esc(it.name)}</span>${on ? "" : `<span class="item-sub">Já tenho em casa</span>`}</span>
           <span class="item-qty num">${esc(fmtQty(q, it.unit))}</span>
         </li>`;
@@ -1390,7 +1390,7 @@ function renderRecipeEditor() {
         <ul class="items" id="rx-items">
           ${d.items.map((it, i) => `
             <li class="item rx-edit" data-i="${i}">
-              <span class="item-emoji" aria-hidden="true">${it.emoji || categoryOf(it.category).emoji}</span>
+              <span class="item-emoji" aria-hidden="true">${esc(it.emoji || categoryOf(it.category).emoji)}</span>
               <span class="item-name">${esc(it.name)}</span>
               <button type="button" class="round" data-rm="${i}" aria-label="Remover ${esc(it.name)}">${icon("x")}</button>
               <div class="rx-qty">
