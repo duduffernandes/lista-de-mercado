@@ -334,3 +334,9 @@ create trigger limitar_itens_proprios before insert or update of category on fei
 
 -- Migração dividir_hortifruti: categoria "Hortifruti" virou "Frutas" e "Verduras e legumes" (ovos -> "Frios e laticínios").
 -- Dados antigos foram convertidos no banco; o app também converte o que estiver salvo no aparelho (normCategory).
+
+-- Ícones não podem conter marcação HTML.
+alter table feira.items add constraint items_emoji_seguro check (emoji !~ '[<>"''&]');
+alter table feira.custom_products add constraint custom_products_emoji_seguro check (emoji !~ '[<>"''&]');
+alter table feira.recipes add constraint recipes_emoji_seguro check (emoji !~ '[<>"''&]');
+alter table feira.recipe_items add constraint recipe_items_emoji_seguro check (emoji !~ '[<>"''&]');
