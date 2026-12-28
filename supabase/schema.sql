@@ -1,6 +1,6 @@
 -- Schema próprio do app Feira (o projeto Supabase é compartilhado).
 create schema if not exists feira;
-grant usage on schema feira to anon, authenticated, service_role;
+grant usage on schema feira to authenticated, service_role;
 alter default privileges in schema feira grant all on tables to authenticated, service_role;
 alter default privileges in schema feira grant all on sequences to authenticated, service_role;
 
